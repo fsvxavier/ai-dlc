@@ -52,6 +52,22 @@ class TestRequiredSections(TempRootMixin, unittest.TestCase):
         findings = aidlc.sensor_required_sections(COMPLETE, ["Fenced heading"])
         self.assertEqual(findings, ['missing section: "Fenced heading"'])
 
+    def test_headings_up_to_level_six_are_sections(self):
+        path = self.write("deep.md", "# Doc\n\n##### Deep\n\nText here.\n\n###### Deeper\n\nMore text.\n")
+        self.assertEqual(aidlc.sensor_required_sections(path, ["Deep", "Deeper"]), [])
+        # "Deeper" is nested under "Deep", so its paragraph belongs to the Deep body too.
+        self.assertEqual(aidlc.sensor_claim_sources(path, ["Deep"]), [
+            'untagged paragraph in "Deep": Text here.',
+            'untagged paragraph in "Deep": More text.',
+        ])
+
+    def test_non_utf8_artifact_exits_1_via_cli(self):
+        path = self.root / "latin1.md"
+        path.write_bytes("## Goals\n\nSoluções rápidas.\n".encode("latin-1"))
+        result = self.run_cli("sensor", "required-sections", str(path), "--sections", "Goals")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("latin1.md", result.stderr)
+
     def test_required_section_with_only_subsections_is_not_empty(self):
         path = self.write("nested.md", "# Doc\n\n## Outer\n\n### Inner\n\nText here.\n")
         self.assertEqual(aidlc.sensor_required_sections(path, ["Outer"]), [])
@@ -60,6 +76,24 @@ class TestRequiredSections(TempRootMixin, unittest.TestCase):
 class TestUpstreamCoverage(TempRootMixin, unittest.TestCase):
     def test_upstream_coverage_passes_when_every_id_is_cited(self):
         self.assertEqual(aidlc.sensor_upstream_coverage(COMPLETE, [UPSTREAM]), [])
+
+    def test_upstream_coverage_ignores_mere_references(self):
+        # Only definition positions (heading text, list item, table first cell) define an ID.
+        upstream = self.write("upstream-refs.md", (
+            "# Upstream\n\n"
+            "## FR-001 Users sign in.\n\n"
+            "The reset flow is covered by FR-009, which lives elsewhere.\n\n"
+            "| ID | Text |\n| --- | --- |\n| NFR-001 | Fast sign-in. |\n\n"
+            "- **US-001** As a user I sign in.\n"
+            "- mentions UC-007 only in passing\n"
+        ))
+        artifact = self.write("artifact.md", "## Goals\n\nNothing cited here.\n")
+        findings = aidlc.sensor_upstream_coverage(artifact, [upstream])
+        self.assertEqual(findings, [
+            "not cited: FR-001 (from upstream-refs.md)",
+            "not cited: NFR-001 (from upstream-refs.md)",
+            "not cited: US-001 (from upstream-refs.md)",
+        ])
 
     def test_upstream_coverage_missing_id(self):
         # GAPS cites FR-001 only; its comment mentions FR-002 and US-001, which must not count.
@@ -85,6 +119,26 @@ class TestTraceability(TempRootMixin, unittest.TestCase):
         path = self.write("trace.json", "{not json")
         with self.assertRaises(aidlc.AidlcError):
             aidlc.sensor_traceability(path)
+
+    def test_traceability_rejects_malformed_shapes(self):
+        cases = {
+            "string where list expected": '{"requirements": [{"id": "FR-001", "stories": "US-001"}]}',
+            "number where list expected": '{"stories": [{"id": "US-001", "units": 3}]}',
+            "unhashable id": '{"requirements": [{"id": ["FR-001"], "stories": []}]}',
+            "unhashable reference": '{"stories": [{"id": "US-001", "units": [["UNIT-001"]]}]}',
+            "missing id": '{"units": [{"name": "UNIT-001"}]}',
+        }
+        for label, text in cases.items():
+            with self.subTest(label):
+                path = self.write("bad-trace.json", text)
+                with self.assertRaises(aidlc.AidlcError):
+                    aidlc.sensor_traceability(path)
+
+    def test_traceability_rejects_malformed_shapes_via_cli(self):
+        path = self.write("bad-trace.json", '{"requirements": [{"id": ["FR-001"]}]}')
+        result = self.run_cli("sensor", "traceability", str(path))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("traceability", result.stderr)
 
 
 class TestClaimSources(TempRootMixin, unittest.TestCase):
@@ -134,6 +188,38 @@ class TestParseAnswers(TempRootMixin, unittest.TestCase):
             "Question 4: Auditoria": "sim, com retenção de cinco anos",
             "Question 5: Idioma": "B",
         })
+
+    def test_parse_answers_duplicate_headings_kept(self):
+        path = self.write("dup.md", (
+            "## Question 1: Nome\n[Answer]: A\n\n"
+            "## Question 1: Nome\n[Answer]:\n"
+        ))
+        self.assertEqual(aidlc.parse_answers(path), {
+            "Question 1: Nome": "A",
+            "Question 1: Nome (2)": None,
+        })
+        result = self.run_cli("answers", str(path))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.splitlines(), ["Q1: A", "Q2: EMPTY"])
+
+    def test_parse_answers_non_question_heading_ends_block(self):
+        path = self.write("notes.md", (
+            "## Question 1: Escopo\n"
+            "## Notes\n"
+            "[Answer]: b\n"
+        ))
+        self.assertEqual(aidlc.parse_answers(path), {"Question 1: Escopo": None})
+
+    def test_parse_answers_recognises_any_heading_level(self):
+        path = self.write("levels.md", "# Question 1: Topo\n[Answer]: a\n\n###### Question 2: Fundo\n[Answer]: b\n")
+        self.assertEqual(aidlc.parse_answers(path), {
+            "Question 1: Topo": "A",
+            "Question 2: Fundo": "B",
+        })
+
+    def test_parse_answers_uppercases_letter_before_comma(self):
+        path = self.write("comma.md", "## Question 1: Idioma\n[Answer]: b, porque agora\n")
+        self.assertEqual(aidlc.parse_answers(path), {"Question 1: Idioma": "B, porque agora"})
 
     def test_parse_answers_leaves_lowercase_words_alone(self):
         path = self.write("q.md", "## Question 1: Nome\n[Answer]: a valid name\n")

@@ -169,7 +169,10 @@ def _write(path: Path, text: str) -> None:
 
 
 def _read_text(path: Path) -> str:
-    return path.read_bytes().decode("utf-8")
+    try:
+        return path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise AidlcError(f"{path}: not valid UTF-8 ({exc.reason} at byte {exc.start})") from exc
 
 
 def _render_template(name: str, values: Dict[str, str]) -> str:
@@ -615,15 +618,22 @@ def validate_state(stages: List[Stage], state: State, audit: object) -> List[str
 
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-_MD_HEADING = re.compile(r"^ {0,3}(#{1,4})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
+_MD_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
 _ARTIFACT_ID = re.compile(r"\b(?:NFR|FR|US|UC|UNIT)-\d{3}\b")
 _UNIT_ID = re.compile(r"\bUNIT-\d{3}\b")
 _DEPENDS_LINE = re.compile(r"^\s*[-*]\s+(UNIT-\d{3})\s+depends_on:(.*)$")
+# An ID in definition position: heading text, list item, or first cell of a table row.
+_DEFINITION_LINE = re.compile(
+    r"^\s*(?:#{1,6}[ \t]+|[-*+][ \t]+|\d+[.)][ \t]+|\|[ \t]*)(?:\*\*|__)?"
+    r"((?:NFR|FR|US|UC|UNIT)-\d{3})\b"
+)
 _SOURCE_TAG = re.compile(r"\[source:\s*\S[^\]]*\]", re.IGNORECASE)
 _ASSUMPTION_TAG = re.compile(r"\[assumption\]", re.IGNORECASE)
-_QUESTION_HEADING = re.compile(r"^ {0,3}#{2,3}[ \t]+(Question\b.*?)[ \t]*$", re.IGNORECASE)
+_QUESTION_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(Question\b.*?)[ \t]*$", re.IGNORECASE)
 _ANSWER_LINE = re.compile(r"^\s*\[Answer\]:(.*)$", re.IGNORECASE)
-_LEADING_LETTER = re.compile(r"^([a-zA-Z])(?=$|[).:]|\s+[-\u2013\u2014]\s)")
+# A lone leading letter is an answer option (B, b) only when a delimiter follows. A bare space
+# is not a delimiter, so Portuguese words such as "a" or "e" in free text are left alone.
+_LEADING_LETTER = re.compile(r"^([a-zA-Z])(?=$|[).:,]|\s+[-\u2013\u2014]\s)")
 SNIPPET_MAX = 60
 
 
@@ -722,12 +732,22 @@ def sensor_required_sections(artifact: Path, sections: List[str]) -> List[str]:
     return findings
 
 
+def _defined_ids(path: Path) -> List[str]:
+    """IDs in definition position (not code, not prose references) of one upstream file."""
+    found: List[str] = []
+    for line, in_code in _document_lines(_read_text(path)):
+        match = None if in_code else _DEFINITION_LINE.match(line)
+        if match:
+            found.append(match.group(1))
+    return found
+
+
 def sensor_upstream_coverage(artifact: Path, upstream: List[Path]) -> List[str]:
     """Findings for every requirement, story, use case or unit ID defined upstream but never cited."""
     cited = set(_ARTIFACT_ID.findall(_without_comments(_read_text(Path(artifact)))))
     defined: Dict[str, str] = {}
     for path in upstream:
-        for found in _ARTIFACT_ID.findall(_without_comments(_read_text(Path(path)))):
+        for found in _defined_ids(Path(path)):
             defined.setdefault(found, Path(path).name)
     return [
         f"not cited: {ident} (from {source})"
@@ -737,10 +757,28 @@ def sensor_upstream_coverage(artifact: Path, upstream: List[Path]) -> List[str]:
 
 
 def _records(data: dict, key: str) -> List[dict]:
-    records = data.get(key) or []
+    records = data.get(key)
+    if records is None:
+        return []
     if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
         raise AidlcError(f'traceability key "{key}" must be a list of objects')
     return records
+
+
+def _trace_id(record: dict, key: str) -> str:
+    value = record.get(key)
+    if not isinstance(value, str) or not value:
+        raise AidlcError(f'traceability record needs a non-empty string "{key}", got {value!r}')
+    return value
+
+
+def _trace_refs(record: dict, key: str) -> List[str]:
+    value = record.get(key)
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(ref, str) for ref in value):
+        raise AidlcError(f'traceability "{key}" of {record.get("id")!r} must be a list of strings')
+    return value
 
 
 def sensor_traceability(trace_json: Path) -> List[str]:
@@ -754,20 +792,20 @@ def sensor_traceability(trace_json: Path) -> List[str]:
     requirements = _records(data, "requirements")
     stories = _records(data, "stories")
     units = _records(data, "units")
-    story_ids = {story.get("id") for story in stories}
-    unit_ids = {unit.get("id") for unit in units}
+    story_ids = {_trace_id(story, "id") for story in stories}
+    unit_ids = {_trace_id(unit, "id") for unit in units}
 
     findings: List[str] = []
     for req in requirements:
-        linked = req.get("stories") or []
+        linked = _trace_refs(req, "stories")
         findings += [f"ORPHAN:{ref}" for ref in linked if ref not in story_ids]
         if not any(ref in story_ids for ref in linked):
-            findings.append(f"GAP:{req.get('id')}")
+            findings.append(f"GAP:{_trace_id(req, 'id')}")
     for story in stories:
-        linked = story.get("units") or []
+        linked = _trace_refs(story, "units")
         findings += [f"ORPHAN:{ref}" for ref in linked if ref not in unit_ids]
         if not any(ref in unit_ids for ref in linked):
-            findings.append(f"GAP:{story.get('id')}")
+            findings.append(f"GAP:{_trace_id(story, 'id')}")
     return _unique(findings)
 
 
@@ -830,8 +868,20 @@ def _normalize_answer(value: str) -> str:
     return value
 
 
+def _unique_key(answers: Dict[str, Optional[str]], base: str) -> str:
+    """Keep repeated question headings apart: the second 'Q' becomes 'Q (2)', then 'Q (3)'."""
+    key, number = base, 2
+    while key in answers:
+        key = f"{base} ({number})"
+        number += 1
+    return key
+
+
 def parse_answers(questions_md: Path) -> Dict[str, Optional[str]]:
-    """Map each `## Question` heading text to its first non-empty [Answer] (None when empty)."""
+    """Map each `Question` heading text to its first non-empty [Answer] (None when empty).
+
+    Any other heading ends the current question, so an [Answer] under `## Notes` is ignored.
+    """
     answers: Dict[str, Optional[str]] = {}
     current: Optional[str] = None
     for line, in_code in _document_lines(_read_text(Path(questions_md))):
@@ -839,8 +889,11 @@ def parse_answers(questions_md: Path) -> Dict[str, Optional[str]]:
             continue
         heading = _QUESTION_HEADING.match(line)
         if heading:
-            current = heading.group(1)
-            answers.setdefault(current, None)
+            current = _unique_key(answers, heading.group(1))
+            answers[current] = None
+            continue
+        if _MD_HEADING.match(line):
+            current = None
             continue
         answer = _ANSWER_LINE.match(line) if current is not None else None
         if answer and answers[current] is None:
@@ -1049,6 +1102,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
+    except UnicodeDecodeError as exc:
+        # A file problem, not a usage error. Must precede ValueError, which it subclasses.
+        print(f"aidlc.py: input is not valid UTF-8: {exc}", file=sys.stderr)
+        return 1
     except (UsageError, ValueError) as exc:
         print(f"aidlc.py: {exc}", file=sys.stderr)
         return 2

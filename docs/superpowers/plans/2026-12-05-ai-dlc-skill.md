@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Nenhuma menção a fornecedor de nuvem em nenhum arquivo do repositório. A lista negra vive só em `tests/test_repo.py` (excluído da varredura): `\baws\b`, `amazon`, `azure`, `\bgcp\b`, `google cloud`, `alibaba`, `oracle cloud`, `cloudwatch`, `cloudformation`, `bedrock`, `x-ray`, `\bssm\b`, `\barn\b`, `\bcdk\b`, `iam role`, case-insensitive. Nomes das 7 ferramentas-alvo são permitidos.
+- Nenhuma menção a fornecedor de nuvem em nenhum arquivo do repositório. A lista negra de padrões vive só em `tests/test_repo.py` (excluído da varredura), case-insensitive. Nomes das 7 ferramentas-alvo são permitidos.
 - `SKILL.md`: ≤ 500 linhas; frontmatter só `name: ai-dlc` e `description` (≤ 1024 caracteres, começa com "Use when", terceira pessoa); sem sintaxe exclusiva de ferramenta (`$ARGUMENTS`, `!cmd`, `allowed-tools`, `context: fork`).
 - Instruções da skill em inglês; artefatos gerados no idioma do usuário; palavras-chave de protocolo (`[Answer]:`, `Looks correct`, `Request changes`, nomes de eventos) sempre em inglês.
 - Script: um arquivo `skill/ai-dlc/scripts/aidlc.py`, Python ≥ 3.9, só stdlib, sem rede; saída 0 = ok, 1 = verificação falhou, 2 = uso inválido.

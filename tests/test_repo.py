@@ -42,7 +42,7 @@ FALLBACK_EXCLUDED_DIRS = {
     ".pytest_cache",
 }
 # Fallback: path prefixes (relative to root, as tuples of parts) never scanned.
-FALLBACK_EXCLUDED_PREFIXES = [("evals", "runs")]
+FALLBACK_EXCLUDED_PREFIXES = [("evals", "runs"), ("skill", "ai-dlc", "evals", "runs")]
 
 EXCLUDED_FILES = {Path("tests/test_repo.py")}
 BINARY_PROBE_BYTES = 8192

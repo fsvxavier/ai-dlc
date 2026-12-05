@@ -285,12 +285,17 @@ records it as a `collaborators` change.
 
 | Tool | What to expect |
 |---|---|
-| Claude Code | The skill, the `AGENTS.md` import through `CLAUDE.md`, and with `--with-hooks` reply recording, the pre-write guard (it denies edits outside `aidlc/` until the plan is approved) and a stop reminder. The guard is best effort and fails open on any error. |
-| Codex | Skill and instruction block, reply recording and a stop reminder with `--with-hooks`. Codex asks you to trust the hooks once. No write guard. |
-| Cursor | Skill and instruction block, reply recording (`beforeSubmitPrompt`) and a stop reminder with `--with-hooks`. No write guard. |
-| Copilot | Skill and instruction block. The hook file uses `bash` entries; the field that carries reply text is not verified, so check reply recording before you rely on it. No write guard. |
-| OpenCode, Kilo Code | Skill and instruction block only. No hooks, so the rules are prompt-level. The reviewer agent (with `--with-reviewers`) denies edit and shell. |
-| Kiro | Skill in `.kiro/skills/ai-dlc/` and the instruction block; a stop reminder with `--with-hooks`. Replies are not recorded automatically: run `aidlc.py human-turn` for each message. |
+| Claude Code | The skill, the `AGENTS.md` import through `CLAUDE.md`, and with `--with-hooks` reply recording, the five guards on Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob and Bash, and a stop reminder the agent sees. |
+| Codex | Skill and instruction block; with `--with-hooks` reply recording, the five guards on shell commands and file patches, and a stop reminder. Codex asks you to trust the hooks once. |
+| Cursor | Skill and instruction block; with `--with-hooks` reply recording (`beforeSubmitPrompt`), the five guards (`preToolUse`, `beforeShellExecution`, `beforeReadFile`) and a stop reminder. |
+| Copilot | Skill and instruction block; with `--with-hooks` reply recording (`prompt` field), the five guards (`preToolUse`) and a stop reminder, as `bash` entries. |
+| OpenCode, Kilo Code | Skill and instruction block only. No hooks, so the rules are prompt-level, plus the script's refusals. The reviewer agent (with `--with-reviewers`) denies edit and shell. |
+| Kiro | Skill in `.kiro/skills/ai-dlc/` and the instruction block; with `--with-hooks` reply recording (`UserPromptSubmit`), the five guards (`PreToolUse`, refusal by exit code 2) and a stop reminder. |
+
+The five guards are `write-guard`, `audit-guard`, `artifact-freeze`, `review-scope` and `install-guard`
+(`skill/ai-dlc/references/hooks.md`). A refused call comes back to the agent with a message that starts with `AI-DLC:` and
+says what to do instead. To turn one off for an intent, ask the agent, or set `- <hook>: off` under `## Hooks` in
+`aidlc-state.md`.
 
 On a tool without hooks, the gates still stop the run because the agent is told to stop, but nothing enforces it. Treat the
 gate as a checkpoint you read, and review the diff before you approve.
@@ -356,5 +361,5 @@ Whatever the agent's tool can reach is governed by that tool, not by the skill.
 the person names the file or behaviour to change instead. Workspace detection tells the agent whether the project is greenfield or
 brownfield.
 
-**Is the evaluation result a guarantee?** No. The latest behaviour scenarios pass 24 of 27, each on a single execution (the plan's 3-execution rule was not applied,
-for cost), and the three known misses are recorded in `evals/results/green-4.md`. The skill is a process with checks, not a proof that every run is correct.
+**Is the evaluation result a guarantee?** No. The latest behaviour scenarios pass 26 of 27 (1 not completed), each on a single execution (the plan's 3-execution rule was not applied,
+for cost), and the latest results are in `skill/ai-dlc/evals/results/green-5.md`. The skill is a process with checks, not a proof that every run is correct.

@@ -28,6 +28,8 @@ BLOCK_END = "<!-- ai-dlc:end -->"
 HOOK_MARKERS = ("hook_human_turn.py", "hook_guard.py")
 SKILL_PLACEHOLDER = "{{SKILL_DIR}}"
 SKIP_DIRS = {"__pycache__"}
+# Development-only folders inside the skill source: kept with the skill in the repository, never installed.
+SKILL_DEV_DIRS = {"evals"}
 SKIP_SUFFIXES = {".pyc"}
 INSTRUCTION_TEMPLATES = {"AGENTS.md": "AGENTS.block.md", "CLAUDE.md": "CLAUDE.block.md"}
 VERB_WIDTH = 9
@@ -122,6 +124,8 @@ def _skill_files() -> Dict[str, bytes]:
         if not path.is_file():
             continue
         parts = path.relative_to(SKILL_SRC).parts
+        if parts[0] in SKILL_DEV_DIRS:
+            continue
         if any(part in SKIP_DIRS for part in parts) or path.suffix in SKIP_SUFFIXES:
             continue
         files["/".join(parts)] = path.read_bytes()

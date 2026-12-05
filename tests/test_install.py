@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL = ROOT / "install.py"
@@ -87,12 +87,14 @@ def destinations(out: str) -> set:
     return {path for _, path in plan_rows(out)}
 
 
-def tree_files(root: Path) -> Dict[str, bytes]:
-    """Relative path to bytes for every file under root, excluding bytecode caches."""
+def tree_files(root: Path, skip_top: Sequence[str] = ()) -> Dict[str, bytes]:
+    """Relative path to bytes for every file under root, excluding bytecode caches and the top folders in skip_top."""
     found = {}
     if not root.is_dir():
         return found
     for path in root.rglob("*"):
+        if path.relative_to(root).parts[0] in skip_top:
+            continue
         if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
             found[path.relative_to(root).as_posix()] = path.read_bytes()
     return found
@@ -206,7 +208,7 @@ class SkillInstall(TempMixin, unittest.TestCase):
         code, _, _ = run_install(["--tools", "codex", "--target", str(self.target)])
         self.assertEqual(code, 0)
         installed = tree_files(self.target / ".agents/skills/ai-dlc")
-        self.assertEqual(installed, tree_files(SKILL_SRC))
+        self.assertEqual(installed, tree_files(SKILL_SRC, skip_top=("evals",)))
         self.assertTrue(any(name.startswith("scripts/hook_") for name in installed))
 
     def test_pycache_is_not_copied(self):
@@ -256,11 +258,17 @@ class SkillInstall(TempMixin, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(("conflict", ".agents/skills/ai-dlc"), plan_rows(out))
 
+    def test_evals_stay_in_the_repository(self):
+        code, _, _ = run_install(["--tools", "codex", "--target", str(self.target)])
+        self.assertEqual(code, 0)
+        self.assertTrue((SKILL_SRC / "evals").is_dir())
+        self.assertFalse((self.target / ".agents/skills/ai-dlc/evals").exists())
+
     def test_user_mode_installs_under_fake_home_only(self):
         code, _, _ = run_install(["--tools", "claude-code,codex", "--user"], home=self.home)
         self.assertEqual(code, 0)
-        self.assertEqual(tree_files(self.home / ".claude/skills/ai-dlc"), tree_files(SKILL_SRC))
-        self.assertEqual(tree_files(self.home / ".agents/skills/ai-dlc"), tree_files(SKILL_SRC))
+        self.assertEqual(tree_files(self.home / ".claude/skills/ai-dlc"), tree_files(SKILL_SRC, skip_top=("evals",)))
+        self.assertEqual(tree_files(self.home / ".agents/skills/ai-dlc"), tree_files(SKILL_SRC, skip_top=("evals",)))
         self.assertEqual(list(self.target.iterdir()), [])
 
     def test_user_mode_dry_run_lists_home_destinations(self):
@@ -348,16 +356,17 @@ class HookFiles(TempMixin, unittest.TestCase):
         claude = json.loads((self.target / ".claude/settings.json").read_text(encoding="utf-8"))
         self.assertEqual(set(claude["hooks"]), {"UserPromptSubmit", "PreToolUse", "Stop"})
         codex = json.loads((self.target / ".codex/hooks.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(codex["hooks"]), {"UserPromptSubmit", "Stop"})
+        self.assertEqual(set(codex["hooks"]), {"UserPromptSubmit", "PreToolUse", "Stop"})
         cursor = json.loads((self.target / ".cursor/hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(cursor["version"], 1)
-        self.assertIn("beforeSubmitPrompt", cursor["hooks"])
+        self.assertEqual(set(cursor["hooks"]), {"beforeSubmitPrompt", "preToolUse", "beforeShellExecution",
+                                                "beforeReadFile", "stop"})
         copilot = json.loads((self.target / ".github/hooks/aidlc.json").read_text(encoding="utf-8"))
         self.assertEqual(copilot["version"], 1)
-        self.assertIn("userPromptSubmitted", copilot["hooks"])
+        self.assertEqual(set(copilot["hooks"]), {"userPromptSubmitted", "preToolUse", "agentStop"})
         kiro = json.loads((self.target / ".kiro/hooks/aidlc.json").read_text(encoding="utf-8"))
         self.assertEqual(kiro["version"], "v1")
-        self.assertEqual([h["trigger"] for h in kiro["hooks"]], ["Stop"])
+        self.assertEqual([h["trigger"] for h in kiro["hooks"]], ["UserPromptSubmit", "PreToolUse", "Stop"])
 
     def test_hook_commands_point_at_the_installed_skill(self):
         run_install(["--tools", "codex", "--target", str(self.target), "--with-hooks"])
@@ -409,7 +418,7 @@ class HookFiles(TempMixin, unittest.TestCase):
         merged = json.loads(path.read_text(encoding="utf-8"))
         names = [h.get("name") for h in merged["hooks"]]
         self.assertEqual(names.count("lint"), 1)
-        self.assertEqual(sum("hook_guard.py" in json.dumps(h) for h in merged["hooks"]), 1)
+        self.assertEqual(sum("hook_guard.py" in json.dumps(h) for h in merged["hooks"]), 2)
 
     def test_invalid_existing_hook_json_refuses(self):
         path = self.target / ".codex/hooks.json"
@@ -480,6 +489,15 @@ class HookHelpers(TempMixin, unittest.TestCase):
         result = subprocess.run(
             [sys.executable, str(AIDLC), "audit", *args, "--root", str(self.target)], capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def _approve(self, *fields: str) -> None:
+        """Present the gate, record a reply, then approve: the script refuses an approval without both."""
+        self._audit("GATE_PRESENTED", *fields)
+        result = subprocess.run(
+            [sys.executable, str(AIDLC), "human-turn", "--verbatim-stdin", "--root", str(self.target)],
+            input=b"Approve and continue", capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self._audit("GATE_APPROVED", *fields)
 
     def _guard_write(self, file_path: str = "src/app.py", payload_cwd: Optional[Path] = None,
                      env: Optional[Dict[str, str]] = None):
@@ -574,7 +592,7 @@ class HookHelpers(TempMixin, unittest.TestCase):
 
     def test_pre_write_allows_after_code_generation_gate_approved(self):
         self._init_intent()
-        self._audit("GATE_APPROVED", "stage=code-generation", "unit=unit-001")
+        self._approve("stage=code-generation", "unit=unit-001")
         self._assert_allowed(self._guard_write())
 
     def test_pre_write_denies_when_code_generation_only_started(self):
@@ -591,12 +609,12 @@ class HookHelpers(TempMixin, unittest.TestCase):
     def test_lean_allows_after_requirements_gate_approved(self):
         self._init_intent(scope="lean")
         self._assert_denied(self._guard_write())
-        self._audit("GATE_APPROVED", "stage=requirements-analysis")
+        self._approve("stage=requirements-analysis")
         self._assert_allowed(self._guard_write())
 
     def test_requirements_gate_does_not_unlock_a_non_lean_scope(self):
         self._init_intent(scope="feature")
-        self._audit("GATE_APPROVED", "stage=requirements-analysis")
+        self._approve("stage=requirements-analysis")
         self._assert_denied(self._guard_write())
 
     def test_pre_write_resolves_relative_paths_against_project_root(self):
@@ -667,7 +685,7 @@ class FailOpenHooks(TempMixin, unittest.TestCase):
         self._init_intent_for_hooks()
         hooks = self._installed_hooks()
         commands = hook_commands(hooks["claude-code"])
-        pre_write = next(c for c in commands if "hook_guard.py" in c and "pre-write" in c)
+        pre_write = next(c for c in commands if "hook_guard.py" in c and "pre-tool" in c)
         stop = next(c for c in commands if "hook_guard.py" in c and "stop" in c)
         payload = {"cwd": str(self.target), "tool_name": "Edit", "tool_input": {"file_path": "src/app.py"}}
         denied = self._run_command(pre_write, payload)

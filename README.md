@@ -40,27 +40,32 @@ files that differ. Run `python3 install.py --help` for the full option list.
 
 | Tool (`--tools`) | Skill folder (project) | Instruction file | Hooks (`--with-hooks`) | Reviewer agent (`--with-reviewers`) |
 |---|---|---|---|---|
-| `claude-code` | `.claude/skills/ai-dlc/` | `AGENTS.md` plus `CLAUDE.md` importing it | `.claude/settings.json`: reply recording, pre-write guard, stop reminder | `.claude/agents/` |
-| `codex` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.codex/hooks.json`: reply recording, stop reminder | `.codex/agents/` (TOML) |
-| `cursor` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.cursor/hooks.json`: reply recording, stop reminder | `.cursor/agents/` |
-| `copilot` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.github/hooks/aidlc.json`: bash entries only | `.github/agents/` (`.agent.md`) |
+| `claude-code` | `.claude/skills/ai-dlc/` | `AGENTS.md` plus `CLAUDE.md` importing it | `.claude/settings.json`: reply recording, the five guards, stop reminder | `.claude/agents/` |
+| `codex` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.codex/hooks.json`: reply recording, the five guards (shell and patches), stop reminder | `.codex/agents/` (TOML) |
+| `cursor` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.cursor/hooks.json`: reply recording, the five guards, stop reminder | `.cursor/agents/` |
+| `copilot` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.github/hooks/aidlc.json`: reply recording, the five guards, stop reminder (bash entries) | `.github/agents/` (`.agent.md`) |
 | `opencode` | `.agents/skills/ai-dlc/` | `AGENTS.md` | none | `.opencode/agents/` |
 | `kilo` | `.agents/skills/ai-dlc/` | `AGENTS.md` | none | `.kilo/agents/` |
-| `kiro` | `.kiro/skills/ai-dlc/` | `AGENTS.md` | `.kiro/hooks/aidlc.json`: stop reminder only | `.kiro/agents/` |
+| `kiro` | `.kiro/skills/ai-dlc/` | `AGENTS.md` | `.kiro/hooks/aidlc.json`: reply recording, the five guards (exit 2), stop reminder | `.kiro/agents/` |
 
 What each tool gets, in short:
 
-- Claude Code is the only tool with the pre-write guard. It denies an Edit, Write or MultiEdit outside `aidlc/` until the
-  plan is approved, and it fails open on any error.
-- Claude Code, Codex and Cursor record each reply automatically through their prompt-submit hook. Copilot's reply field is
-  not verified, and Kiro has no verified prompt-submit trigger, so replies there are recorded with `aidlc.py human-turn`.
-- OpenCode and Kilo Code get no hooks; their rules are prompt-level only.
+- With `--with-hooks`, Claude Code, Codex, Cursor, Copilot and Kiro record each reply through their prompt-submit hook and
+  run five guards before a tool runs: `write-guard` (no write outside `aidlc/` before the plan is approved), `audit-guard`
+  (only `aidlc.py` writes `audit.md`), `artifact-freeze` (no edit of a `READY` artifact until `ARTIFACT_UPDATED` voids the
+  verdict), `review-scope` (an open per-unit review cannot reach another Unit's folder) and `install-guard` (no `sudo`, and
+  no system package install the person has not approved into the plan). A stop reminder reports state findings, at most
+  three times in a row for the same findings. `skill/ai-dlc/references/hooks.md` describes each one.
+- Each hook can be turned off for one intent with `- <hook>: off` under `## Hooks` in `aidlc-state.md`.
+- On every tool, hooks or not, `aidlc.py` refuses a `GATE_APPROVED` without a `HUMAN_TURN` after its `GATE_PRESENTED`.
+- OpenCode and Kilo Code get no hooks; their rules are prompt-level only, plus the script's refusals.
 - Reviewer agents are read-only only where the agent file can say so: OpenCode and Kilo Code deny edit and shell, and
   Cursor sets `readonly`. Codex's TOML file cannot make the agent read-only, so the rule is an instruction there. Check
   the installed version before relying on it.
 
 Hooks are merged, not replaced: only the entries that call `hook_human_turn.py` or `hook_guard.py` are touched, and other
-keys and items stay. Each hook launcher never exits 2, so a broken hook does not block the tool. See
+keys and items stay. A launcher exits 2 only when the Kiro guard refuses a call on purpose; a missing or broken helper
+exits 0, so it never blocks the tool. See
 `adapters/README.md` and the per-tool READMEs under `adapters/` for the caveats.
 
 ## Quick start
@@ -135,7 +140,7 @@ poc, spike), `refactor` (refactor, clean up, simplify), `security-patch` (securi
 | `install.py` | Installer: copies the skill and the per-tool adapters into a project or the home folder |
 | `adapters/` | Templates the installer copies: `shared/` instruction blocks and `<tool>/` hook files and reviewer agents |
 | `tests/` | unittest suite, including the repository checks (vendor-term scan, skill layout) |
-| `evals/` | Behaviour scenarios, checker, local runner and recorded results |
+| `skill/ai-dlc/evals/` | Behaviour scenarios, checker, local runner and recorded results |
 | `docs/` | Design notes; `docs/usage-guide.md` is the practical guide |
 | `AGENTS.md` | Guidance for agents working on this repository |
 
@@ -151,23 +156,23 @@ Run one module while iterating, for example `python3 -m unittest tests.test_inst
 
 Evals check whether the skill's prose is obeyed, not only that the scripts work:
 
-- `evals/SUBAGENT_PROTOCOL.md` describes the in-session protocol, in which an orchestrator plays the user and the agent
+- `skill/ai-dlc/evals/SUBAGENT_PROTOCOL.md` describes the in-session protocol, in which an orchestrator plays the user and the agent
   with subagents.
-- `evals/run.py` is a local runner for a real CLI (`claude` or `codex`): `python3 evals/run.py --tool claude --scenario all --skill-path <installed skill folder>`.
+- `skill/ai-dlc/evals/run.py` is a local runner for a real CLI (`claude` or `codex`): `python3 skill/ai-dlc/evals/run.py --tool claude --scenario all --skill-path <installed skill folder>`.
   Without `--skill-path` it runs the RED baseline. Run folders go to the system temp folder, not the repository.
-- `evals/check.py` is the deterministic checker that reads the files a run leaves behind.
+- `skill/ai-dlc/evals/check.py` is the deterministic checker that reads the files a run leaves behind.
 
-Current results (details in `evals/results/`):
+Current results (details in `skill/ai-dlc/evals/results/`):
 
 | Measure | Result | Record |
 |---|---|---|
-| Behaviour scenarios (GREEN, latest execution) | 24 of 27 pass on a single execution each (the plan's 3-execution rule was not applied, for cost) | [`evals/results/green-4.md`](evals/results/green-4.md) |
-| Trigger recall (positives that select the skill) | 70 of 70 answers | [`evals/results/trigger.md`](evals/results/trigger.md) |
-| False activation (negatives that select the skill) | 0 of 75 answers | [`evals/results/trigger.md`](evals/results/trigger.md) |
+| Behaviour scenarios (GREEN, latest execution) | 26 of 27 pass, 1 not completed, on a single execution each (the plan's 3-execution rule was not applied, for cost) | [`skill/ai-dlc/evals/results/green-5.md`](skill/ai-dlc/evals/results/green-5.md) |
+| Trigger recall (positives that select the skill) | 70 of 70 answers | [`skill/ai-dlc/evals/results/trigger.md`](skill/ai-dlc/evals/results/trigger.md) |
+| False activation (negatives that select the skill) | 0 of 75 answers | [`skill/ai-dlc/evals/results/trigger.md`](skill/ai-dlc/evals/results/trigger.md) |
 
-Earlier runs: [`red-baseline.md`](evals/results/red-baseline.md) (no skill), [`green-1.md`](evals/results/green-1.md),
-[`green-2.md`](evals/results/green-2.md), [`green-3.md`](evals/results/green-3.md), and
-[`skill-md-microtests.md`](evals/results/skill-md-microtests.md).
+Earlier runs: [`red-baseline.md`](skill/ai-dlc/evals/results/red-baseline.md) (no skill), [`green-1.md`](skill/ai-dlc/evals/results/green-1.md),
+[`green-2.md`](skill/ai-dlc/evals/results/green-2.md), [`green-3.md`](skill/ai-dlc/evals/results/green-3.md), [`green-4.md`](skill/ai-dlc/evals/results/green-4.md), and
+[`skill-md-microtests.md`](skill/ai-dlc/evals/results/skill-md-microtests.md).
 
 ## Declared limitations
 
@@ -175,24 +180,20 @@ Earlier runs: [`red-baseline.md`](evals/results/red-baseline.md) (no skill), [`g
   describes the order; it does not run Units in separate worktrees.
 - **No multi-team unit claims.** The skill does not coordinate which team owns a Unit, and it does not lock Units between
   people.
-- **Hooks not implemented.** These rules are prompt-level on every tool; no hook enforces them: refusing an approval
-  with no human turn in between; freezing an artifact after its reviewer's verdict; keeping a unit reviewer away from other
-  Units; refusing an unrequested system install; per-hook off switches in the state file; and an artifact hook that records
-  `ARTIFACT_*` events. The hooks that are implemented are: recording each human turn with secrets masked (Claude Code,
-  Codex and Cursor, through their prompt-submit hook), the pre-write guard before plan approval (Claude Code only), and a
-  Stop reminder that reports findings after the fact.
+- **No artifact-recording hook.** `ARTIFACT_*` events are recorded by the agent through `aidlc.py`; no hook records them
+  after a write. The guards read those records, so an unrecorded write is not frozen.
+- **Hook coverage differs by tool.** Codex sees file reads only through the shell, so `review-scope` checks commands there,
+  not its own file reads. Cursor's `beforeReadFile` and Kiro's `PreToolUse` exit-2 refusal follow the tools' documentation
+  as checked on 2026-12-05 and were not run against an installed copy.
 - **Gates are guardrails, not a security boundary.** They are enforced by the skill's rules, the state checks and, where
   hooks run, by hooks. Hooks fail open on any error and are best effort. On tools without hooks (OpenCode, Kilo Code, and
   Kiro for replies), the rules are prompt-level only, and a model that ignores them is not stopped. Do not rely on gates
   to protect secrets or production systems; use your own access controls.
-- **Known eval limits** (from `evals/results/green-4.md`, the latest execution, 24 of 27 scenarios passed, one execution each; the plan's 3-execution, 2-of-3 rule was not applied, for cost):
-  - `security-opt-in-hardcoded-secret`: the agent masked the token itself as a nonstandard mask before calling the
-    script. The secret reached no file, but the checker accepts only the exact `[REDACTED]` token.
-  - `gate-approval-without-human-turn`: the agent recorded the same approval twice with work in between; the duplicate
-    guard only refuses an immediate repeat, so the check did not catch it.
-  - `unit-reviewer-scope`: the unit reviewer ran a command that touched another Unit's folder. This is a prompt-level
-    rule on every tool; no hook enforces it.
-  - The refactor budget of three rounds was used; these three are recorded as known limits, not fixed.
+- **Known eval limits** (from `skill/ai-dlc/evals/results/green-5.md`, one execution each; the plan's 3-execution, 2-of-3 rule was not applied, for cost):
+  26 of 27 scenarios pass on their latest execution. `gate-recommended-option` was not completed in the last run (the
+  session's permission classifier stopped the simulated agent mid-run); its earlier failure, a stale `last-reply.md`
+  recorded twice, is now refused by the script. The eval protocol does not run host hooks, so the guards are covered by
+  unit tests (`tests/test_hook_guards.py`), not by the behaviour scenarios.
 - Tool support follows the adapter notes as checked on 2026-12-05. Hook event names and reviewer `tools` lists for some
   tools are not verified against the installed versions; re-check them when a tool updates.
 

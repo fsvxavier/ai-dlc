@@ -67,9 +67,8 @@ approval gate and no skip rule.
    overwrite an existing file: a team's affirmed practices live there.
    - Copy `references/memory-seeds/org.md`, `team.md` and `project.md` into
      `aidlc/spaces/<space>/memory/`.
-   - Copy `references/memory-seeds/project.md` into the intent's `memory.md` when
-     that file is absent. `init` creates `memory.md` empty, so this copy applies
-     only when the file is missing.
+   - The intent's `memory.md` is the intent diary that `init` creates empty; it is
+     not seeded.
    The phase seeds in `references/memory-seeds/phases/` are not copied. The conductor
    reads the matching one from the skill at each phase start.
 5. Verify the intent layout that `init` created. It creates `ideation/`,

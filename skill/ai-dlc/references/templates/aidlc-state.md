@@ -26,7 +26,11 @@
 <!-- Empty on init. A later step writes one line per stage of the scope, as `- [ ] <slug>`, read from the stage files. -->
 
 ## Unit Progress
-<!-- Filled when construction starts: one block per unit, one line per for_each stage. -->
+<!--
+Filled when construction starts: one line per unit, listing each for_each stage as `<slug>=[<mark>]`.
+Format: - <unit>: <slug>=[<mark>] <slug>=[<mark>] ...
+Example: - unit-a: functional-design=[x] nfr-requirements=[-]
+-->
 
 ## Current Status
 - Status: initialized

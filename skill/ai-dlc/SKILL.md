@@ -1,6 +1,6 @@
 ---
 name: ai-dlc
-description: Use when the person asks to run AI-DLC, aidlc or /aidlc work on a feature, bug fix, refactor, proof of concept or project (for example "Use AI-DLC to build ...", "/aidlc fix ...", "run this through AI-DLC"), asks to resume or check an existing AI-DLC intent, or asks for a gated requirements → design → build process with approvals and an audit trail.
+description: Use when the person asks to run AI-DLC, aidlc or /ai-dlc work on a feature, bug fix, refactor, proof of concept or project (for example "Use AI-DLC to build ...", "/ai-dlc fix ...", "run this through AI-DLC"), asks to resume or check an existing AI-DLC intent, or asks for a gated requirements → design → build process with approvals and an audit trail.
 ---
 
 # AI-DLC conductor

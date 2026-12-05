@@ -76,7 +76,7 @@ Always, after workspace-scaffold. It has no approval gate and no skip rule.
 3. Classify the project using these rules:
    - **Brownfield** if ANY of these is present: source files in a recognized
      language (including scripts such as `.sh` and `.ps1`, and infrastructure
-     code such as `.tf` and `.bicep`; a Terraform lock file does not count);
+     code such as declarative templates and infrastructure modules; a dependency lock file for infrastructure tooling does not count);
      application framework configuration (`next.config`, `vite.config`,
      `angular.json`, etc.); a package manifest with application dependencies;
      application source directories (`src/`, `app/`, `lib/`, `pages/`,

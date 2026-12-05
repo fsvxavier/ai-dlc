@@ -59,7 +59,7 @@ What the keys mean:
 - `guard_policy`: what happens when an input moves after approval. `off` records and announces the change. `strict` reopens the approval.
 - `sensors`: `on` runs the document checks and stops on a finding. `advisory` reports findings without stopping. `off` runs no checks.
 - `learnings`, `summary_confirmation`, `collaborators`: `on` or `off`. Collaborators are the support agents that join the lead agent.
-- `plan_approval`: `on` asks the person to approve the code plan before code generation. `off` shows one line naming the plan and lets the person ask to review it.
+- `plan_approval`: `on` asks the person to approve the code plan before code generation (in `lean`, the plan is approved at requirements-analysis instead). `off` shows one line naming the plan and lets the person ask to review it.
 
 An absent `review_cap` means no cap: each stage keeps its own reviewer class (adversarial by default). `off` (lean) means no reviewer pass.
 

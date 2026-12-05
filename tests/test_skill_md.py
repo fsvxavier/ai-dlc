@@ -158,7 +158,7 @@ class SkillMdTests(unittest.TestCase):
 
     def test_description_names_the_workflow_by_its_triggers(self):
         description = self.frontmatter()["description"]
-        for name in ("AI-DLC", "aidlc", "/aidlc"):
+        for name in ("AI-DLC", "aidlc", "/ai-dlc"):
             self.assertIn(name, description)
         self.assertIn("audit trail", description)
         for word in GENERIC_SCOPE_WORDS:

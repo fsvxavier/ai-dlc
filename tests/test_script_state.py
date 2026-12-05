@@ -166,13 +166,50 @@ class TestNextStage(IntentMixin, unittest.TestCase):
             "full",
             {"zeta-intake": "x", "beta-plan": "x", "gamma-design": " "},
             units=["- unit-a: gamma-design=[x]", "- unit-b: gamma-design=[ ]"],
+            entries=[("GATE_APPROVED", {"stage": "gamma-design", "unit": "unit-a"}, "", "2026-12-05T03:00:00Z")],
         )
         result = self.run_cli("next")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.decode().strip(), "gamma-design unit=unit-b")
 
+    def test_cli_next_does_not_pass_an_unapproved_unit_mark(self):
+        self.intent_with_state(
+            "full",
+            {"zeta-intake": "x", "beta-plan": "x", "gamma-design": " "},
+            units=["- unit-a: gamma-design=[x]", "- unit-b: gamma-design=[ ]"],
+        )
+        result = self.run_cli("next")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.decode().strip(), "gamma-design unit=unit-a")
+
+    def test_cli_next_and_status_fail_on_unknown_scope(self):
+        self.intent_with_state("nosuch", {"zeta-intake": " "})
+        for command in ("next", "status"):
+            result = self.run_cli(command)
+            self.assertEqual(result.returncode, 1, command)
+            self.assertIn("unknown scope", result.stderr.decode())
+
 
 class TestValidateState(IntentMixin, unittest.TestCase):
+    def test_validate_flags_unknown_scope(self):
+        state = self.state("Full", {"zeta-intake": " "})
+        errors = aidlc.validate_state(self.stages, state, [])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("unknown scope Full", errors[0])
+        self.intent_with_state("nosuch", {"zeta-intake": " "})
+        result = self.run_cli("validate-state")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("unknown scope", result.stdout.decode())
+
+    def test_validate_flags_unit_x_without_unit_gate(self):
+        state = self.state("full", {"zeta-intake": "x", "beta-plan": " ", "gamma-design": " "},
+                           units=["- unit-a: gamma-design=[x]", "- unit-b: gamma-design=[x]"])
+        entries = [aidlc.AuditEntry("2026-12-05T03:00:00Z", "GATE_APPROVED", {"stage": "gamma-design", "unit": "unit-a"})]
+        errors = aidlc.validate_state(self.stages, state, entries)
+        unit_errors = [e for e in errors if "unit-" in e and "[x] without" in e]
+        self.assertEqual(len(unit_errors), 1, errors)
+        self.assertIn("unit-b", unit_errors[0])
+
     def test_validate_flags_x_without_gate_approved(self):
         state = self.state("full", {"zeta-intake": "x", "beta-plan": "x"})
         errors = aidlc.validate_state(self.stages, state, [])

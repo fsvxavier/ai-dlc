@@ -80,6 +80,8 @@ Otherwise skip it for that Unit: record
 and set the Unit's mark to `[S]`. Security requirements and tech-stack decisions apply to
 every kind of Unit. The other four artifacts follow `produces_kinds` in this file's frontmatter.
 
+If `inception/units-generation/unit-of-work.md` does not exist, there is one Unit named `main`. The first per-unit stage that runs for a Unit writes its `## Unit Progress` line, listing every for_each stage in the scope, each `[ ]` (for example `- main: functional-design=[ ] code-generation=[ ]`). Later stages only update their own mark.
+
 ## Inputs
 
 - The Unit's functional design in `construction/<unit>/functional-design/`, when it exists.
@@ -95,7 +97,7 @@ the requirements and the code knowledge base. Never invent the content of a miss
 ## Steps
 
 1. Record the start: `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=nfr-requirements unit=<unit>`,
-   and set the Unit's mark to `[-]`. Read the inputs above.
+   and set `Active stage` to `nfr-requirements` and the Unit's mark to `[-]`. Read the inputs above.
 
 2. Assess the Unit against each NFR category, and note for each whether it applies and why:
    - performance: response times, throughput, latency budget, resource use;
@@ -122,12 +124,10 @@ the requirements and the code knowledge base. Never invent the content of a miss
 4. Collect the answers with `python3 <skill>/scripts/aidlc.py answers construction/<unit>/nfr-requirements-questions.md`.
    It exits 1 while any answer is empty. Flag vague targets ("fast enough", "highly available",
    "secure", "standard", "typical", "depends"), contradictions between targets, and targets with
-   no measurement. For each one, add a follow-up `## Question N`, end your turn and wait, and
-   record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`. Repeat until no target is vague or contradictory. A blanket reply such as "go with the recommended" answers the current questions only.
+   no measurement. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until no target is vague or contradictory. A blanket reply such as "go with the recommended" answers the current questions only.
 
 5. Summary confirmation (declared `summary_confirmation: required`). Present the confirmed targets
-   and the tech stack you will record. End your turn and wait. When the person replies, record
-   their words verbatim at the start of your next turn (`python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`). On confirmation, record
+   and the tech stack you will record. End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=nfr-requirements unit=<unit>`.
    Follow `references/protocol/summary.md`. Do not write the artifacts before this confirmation.
 
@@ -187,8 +187,7 @@ the requirements and the code knowledge base. Never invent the content of a miss
     it). Never record a HUMAN_TURN you did not receive. On approval, record
     `GATE_APPROVED stage=nfr-requirements unit=<unit>`, set the mark to `[x]`, and record
     `STAGE_COMPLETED stage=nfr-requirements unit=<unit>`. On a request for changes, record
-    `GATE_REJECTED stage=nfr-requirements unit=<unit>`, set the mark back to `[-]`, and revise under
-    `references/protocol/governance.md`.
+    `GATE_REJECTED stage=nfr-requirements unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`. After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] nfr-requirements` in `## Stage Progress` (or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage=nfr-requirements`.
 
 ## Artifacts
 

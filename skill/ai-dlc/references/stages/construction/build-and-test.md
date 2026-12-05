@@ -140,7 +140,7 @@ removed. The lean scope and the express scope run it too.
    - b. Classify the cause. When the cause lies in generated code, or in an approach chosen at code generation (a library, an image,
      a flag, an algorithm), find the swappable part that would fix it and estimate the impact of that fix: effort, cost and risk.
      Never declare a path out of scope without an estimate.
-   - c. Halt and ask. Write `construction/build-and-test-questions.md` with `## Question 1: Failure response`. List each candidate
+   - c. Halt and ask. Write `construction/build-and-test-questions.md` with `## Question 1: Failure response`. A later failure question appends a new `## Question N`; never rewrite an earlier one. List each candidate
      fix with its estimated impact as an option, `Reopen code generation for <unit or units>` (the Units the fix names),
      `Accept the failure and record it`, and `X) Other (please specify)`, with a `(Recommended)` marker on one option and a blank
      `[Answer]:`. End your turn and wait. When the person replies, record their words verbatim at the start of your next turn:
@@ -190,7 +190,7 @@ Write in the person's language. Keep protocol tokens in English: `[Answer]:`, th
 - `python3 <skill>/scripts/aidlc.py sensor required-sections construction/build-and-test/<artifact>.md --sections <headings>`
   for `build-instructions.md`, `build-and-test-summary.md`, `test-results.md` and `cross-unit-traceability.md`, with the headings under `required_sections` in this file's frontmatter.
 - `python3 <skill>/scripts/aidlc.py sensor upstream-coverage construction/build-and-test/cross-unit-traceability.md --upstream inception/requirements-analysis/requirements.md inception/user-stories/stories.md`:
-  list `stories.md` only when it exists. Every `FR-`, `NFR-`, `US-` and `UNIT-` ID these files define must be cited in the cross-unit file.
+  list `stories.md` only when it exists, and add `inception/units-generation/unit-of-work.md` to `--upstream` when it exists. Every `FR-`, `NFR-` and `US-` ID these files define must be cited in the cross-unit file; when `unit-of-work.md` is listed, every `UNIT-` ID it defines must be cited too.
 - The matrix is checked by hand: no `Pending` verdict remains.
 
 ## Learn

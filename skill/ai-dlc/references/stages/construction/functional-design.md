@@ -78,6 +78,8 @@ The Unit's kind, from `unit-of-work.md`, decides which artifacts it owes, using
 `produces_kinds` in this file's frontmatter. A Unit whose kind no artifact lists
 (a packaging Unit) is skipped with that reason.
 
+If `inception/units-generation/unit-of-work.md` does not exist, there is one Unit named `main`. The first per-unit stage that runs for a Unit writes its `## Unit Progress` line, listing every for_each stage in the scope, each `[ ]` (for example `- main: functional-design=[ ] code-generation=[ ]`). Later stages only update their own mark.
+
 ## Inputs
 
 - `inception/units-generation/unit-of-work.md`: this Unit's section (its ID, directory,
@@ -96,7 +98,7 @@ as the domain design. Never invent the content of a missing input.
 ## Steps
 
 1. Record the start: `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=functional-design unit=<unit>`.
-   Set `functional-design` to `[-]` on the Unit's line in `## Unit Progress`. Read the inputs above.
+   Set `Active stage` to `functional-design`, and set `functional-design` to `[-]` on the Unit's line in `## Unit Progress`. Read the inputs above.
 
 2. Write the design questions to `construction/<unit>/functional-design-questions.md`, one
    `## Question N` each, formatted as set out in `references/protocol/questions.md`: lettered
@@ -124,14 +126,12 @@ as the domain design. Never invent the content of a missing input.
    It exits 1 while any answer is empty; do not continue with partial answers. Analyse every
    answer for vague responses ("depends", "maybe", "not sure", "mix of", "somewhere between"),
    contradictions between answers, undefined terms, and missing detail the artifacts need (a
-   rule without its trigger, an entity without its key). For each one, add a follow-up
-   `## Question N` to the same file, end your turn and wait, and record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`. Repeat until nothing is ambiguous. A blanket reply such as "go with the
+   rule without its trigger, an entity without its key). For each one, append a new `## Question N` to the same file (never rewrite an earlier one). End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until nothing is ambiguous. A blanket reply such as "go with the
    recommended" answers the current questions only.
 
 4. Summary confirmation (declared `summary_confirmation: required`). Present a summary of the
    confirmed answers, the artifacts you will write for this Unit and the rule families you
-   will number. End your turn and wait. When the person replies, record their words verbatim
-   at the start of your next turn (`python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`). On confirmation, record
+   will number. End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=functional-design unit=<unit>`.
    Follow `references/protocol/summary.md`. Do not write the artifacts before this confirmation.
 
@@ -152,8 +152,7 @@ as the domain design. Never invent the content of a missing input.
      and for the state transitions of lifecycle entities. The entity diagram is a derived
      `mermaid` entity-relationship diagram of `entities.md`; the rules summary is derived from
      `rules.md`. When `stories.md` exists, name the stories and criteria each workflow implements.
-     For a ui Unit with no entities, this file stands alone and specifies the screens and their
-     state transitions.
+     For a ui Unit with no entities, this file stands alone and specifies the screens and their state transitions. Its `## Entity Diagram` and `## Rules Summary` each contain the line `None — <reason>`, because the required-sections sensor needs text under every heading.
    - `frontend-components.md`, for a ui Unit, with `## Component Hierarchy`, `## Interaction Flows`
      and `## Form Validation`: the component tree, the props and state of each component, the API
      calls each component makes, and the validation rules its forms apply.
@@ -216,8 +215,7 @@ as the domain design. Never invent the content of a missing input.
     recorded it). Never record a HUMAN_TURN you did not receive. On approval, record
     `GATE_APPROVED stage=functional-design unit=<unit>`, set the mark to `[x]`, and record
     `STAGE_COMPLETED stage=functional-design unit=<unit>`. On a request for changes, record
-    `GATE_REJECTED stage=functional-design unit=<unit>`, set the mark back to `[-]`, and revise
-    under `references/protocol/governance.md`.
+    `GATE_REJECTED stage=functional-design unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`. After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] functional-design` in `## Stage Progress` (or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage=functional-design`.
 
 ## Artifacts
 

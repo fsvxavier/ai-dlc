@@ -324,8 +324,40 @@ class TestPhaseProtocolRules(unittest.TestCase):
         self.assertNotIn("Ignore any path under", self.bodies["reverse-engineering"])
 
 
+MAIN_RULE = (
+    "If `inception/units-generation/unit-of-work.md` does not exist, there is one Unit named `main`. "
+    "The first per-unit stage that runs for a Unit writes its `## Unit Progress` line, listing every "
+    "for_each stage in the scope, each `[ ]` (for example `- main: functional-design=[ ] code-generation=[ ]`). "
+    "Later stages only update their own mark."
+)
+ROLL_UP = (
+    "After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] {slug}` in `## Stage Progress` "
+    "(or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage={slug}`."
+)
+WAIT_PHRASES = (
+    "end your turn",
+    "start of your next turn",
+    "human-turn --verbatim-stdin",
+    "skip this if a hook already recorded it",
+    "never record a human_turn you did not receive",
+)
+
+
+def _normalized(text: str) -> str:
+    """The text with every run of whitespace (including a line break) as one space."""
+    return " ".join(text.split())
+
+
+def _section(body: str, start: str, end: str) -> str:
+    return body[_heading_at(body, start):_heading_at(body, end)]
+
+
 class TestConstructionStageRules(unittest.TestCase):
-    """Per-Unit, gate and reviewer rules of the construction stages (task 10)."""
+    """Per-Unit, gate and reviewer rules of the construction stages (task 10).
+
+    Tests named test_doc_guard_* read the wording of a whole file. They catch a deleted
+    sentence; they do not show that the stage behaves as written.
+    """
 
     def setUp(self):
         self.bodies = {}
@@ -343,10 +375,17 @@ class TestConstructionStageRules(unittest.TestCase):
         for slug in PER_UNIT:
             self.assertEqual(self.fm[slug]["for_each"], "unit", msg=slug)
 
+    def _steps_of(self, slug):
+        return list(_steps(self.bodies[slug]))
+
     def test_per_unit_stage_events_carry_unit(self):
         for slug in PER_UNIT:
             for match in STAGE_EVENT.finditer(self.bodies[slug]):
                 event, stage, rest = match.groups()
+                if rest == "":
+                    # The one stage-level event a per-unit stage writes is the Stage Progress roll-up.
+                    self.assertEqual((event, stage), ("STAGE_COMPLETED", slug), msg=slug)
+                    continue
                 self.assertTrue(rest.startswith(" unit="),
                                 msg=f"{slug}: {event} stage={stage} has no unit=")
 
@@ -355,7 +394,7 @@ class TestConstructionStageRules(unittest.TestCase):
             for match in STAGE_EVENT.finditer(self.bodies[slug]):
                 self.assertNotIn("unit=", match.group(3), msg=f"{slug}: {match.group(0)}")
 
-    def test_summary_confirmation_names_the_unit_on_per_unit_stages(self):
+    def test_doc_guard_summary_confirmation_names_the_unit_on_per_unit_stages(self):
         for slug, fm in self.fm.items():
             if fm.get("summary_confirmation") == "required":
                 suffix = " unit=<unit>" if slug in PER_UNIT else ""
@@ -365,27 +404,94 @@ class TestConstructionStageRules(unittest.TestCase):
     def test_reviewed_stages_mark_review_before_the_verdict(self):
         for slug, fm in self.fm.items():
             if fm.get("reviewer"):
-                body = self.bodies[slug]
-                self.assertIn(f"REVIEW_REQUESTED stage={slug}", body, msg=slug)
-                self.assertIn("`[R]`", body, msg=slug)
+                steps = [s for s in self._steps_of(slug) if f"REVIEW_REQUESTED stage={slug}" in s]
+                self.assertEqual(len(steps), 1, msg=f"{slug}: REVIEW_REQUESTED must sit in one step")
+                self.assertIn("`[R]`", steps[0], msg=f"{slug}: [R] is not set in the REVIEW_REQUESTED step")
 
-    def test_question_files_offer_other_recommended_and_an_answer_line(self):
+    def test_doc_guard_question_files_offer_other_recommended_and_an_answer_line(self):
         for slug, body in self.bodies.items():
             if "-questions.md" in body:
                 self.assertIn("X) Other", body, msg=slug)
                 self.assertIn("(Recommended)", body, msg=slug)
                 self.assertIn("[Answer]:", body, msg=slug)
 
-    def test_code_generation_keeps_code_out_of_the_record(self):
+    def test_doc_guard_code_generation_keeps_code_out_of_the_record(self):
         self.assertIn("under `aidlc/`", self.bodies["code-generation"])
 
-    def test_infrastructure_design_never_assumes_a_provider(self):
+    def test_doc_guard_infrastructure_design_never_assumes_a_provider(self):
         self.assertIn("Never assume a cloud provider", self.bodies["infrastructure-design"])
 
-    def test_build_and_test_runs_only_recorded_commands(self):
+    def test_doc_guard_build_and_test_runs_only_recorded_commands(self):
         body = self.bodies["build-and-test"]
         self.assertIn("not available", body)
         self.assertIn("Never guess a command", body)
+
+    def test_per_unit_stages_carry_the_main_unit_rule(self):
+        for slug in PER_UNIT:
+            self.assertIn(MAIN_RULE, _normalized(self.bodies[slug]), msg=slug)
+
+    def test_per_unit_stages_roll_up_stage_progress_at_the_gate(self):
+        for slug in PER_UNIT:
+            gate = [s for s in self._steps_of(slug) if "GATE_PRESENTED" in s]
+            self.assertEqual(len(gate), 1, msg=slug)
+            self.assertIn(ROLL_UP.format(slug=slug), _normalized(gate[0]), msg=slug)
+
+    def test_per_unit_stages_set_active_stage_on_start(self):
+        for slug in PER_UNIT:
+            first = self._steps_of(slug)[0]
+            self.assertIn(f"`Active stage` to `{slug}`", _normalized(first), msg=slug)
+
+    def test_wait_steps_use_the_full_wording(self):
+        for slug, body in self.bodies.items():
+            for step in _steps(body):
+                if WAIT_WORD.search(step):
+                    text = _normalized(step).lower()
+                    for phrase in WAIT_PHRASES:
+                        self.assertIn(phrase, text, msg=f"{slug}: wait step lacks {phrase!r}: {step[:60]!r}")
+
+    def test_repeated_questions_append_and_never_rewrite(self):
+        for slug, body in self.bodies.items():
+            self.assertIn("never rewrite an earlier one", _normalized(_section(body, "Steps", "Artifacts")),
+                          msg=slug)
+
+    def test_summary_steps_say_what_happens_when_not_confirmed(self):
+        for slug, fm in self.fm.items():
+            if fm.get("summary_confirmation") == "required":
+                steps = [s for s in self._steps_of(slug) if "Summary confirmation" in s]
+                self.assertEqual(len(steps), 1, msg=slug)
+                self.assertIn("revise and present the summary again", _normalized(steps[0]), msg=slug)
+
+    def test_ci_tool_options_come_from_practices_or_generic_names(self):
+        steps = [s for s in self._steps_of("ci-pipeline") if "Options for the CI tool" in s]
+        self.assertEqual(len(steps), 1)
+        text = _normalized(steps[0])
+        self.assertIn("team-practices.md", text)
+        self.assertIn("named generically", text)
+        self.assertIn("one option carries `(Recommended)`", text)
+
+    def test_functional_spec_names_none_for_a_ui_unit_without_entities(self):
+        self.assertIn("`## Entity Diagram` and `## Rules Summary` each contain the line `None — <reason>`",
+                      _normalized(self.bodies["functional-design"]))
+
+    def test_code_generation_orders_units_by_the_dependency_sensor(self):
+        when = _normalized(_section(self.bodies["code-generation"], "When it runs", "Inputs"))
+        self.assertIn("Process the Units in topological order of `inception/units-generation/unit-of-work-dependency.md`, "
+                      "after `python3 <skill>/scripts/aidlc.py sensor unit-dag "
+                      "inception/units-generation/unit-of-work-dependency.md` reports no findings", when)
+        self.assertNotIn("accepts", when)
+        self.assertNotIn("give it one line", when)
+
+    def test_code_generation_traces_fr_ids_when_no_stories_rules_or_nfr_design(self):
+        step = [s for s in self._steps_of("code-generation") if "`upstream_ids`" in s]
+        self.assertEqual(len(step), 1)
+        text = _normalized(step[0])
+        self.assertIn("every `FR-` ID on this Unit's rows of the story map", text)
+        self.assertIn("every `FR-` ID that `requirements.md` defines", text)
+
+    def test_build_and_test_upstream_coverage_lists_unit_of_work_when_it_exists(self):
+        sensors = _normalized(_section(self.bodies["build-and-test"], "Sensors", "Learn"))
+        self.assertIn("add `inception/units-generation/unit-of-work.md` to `--upstream` when it exists", sensors)
+        self.assertIn("when `unit-of-work.md` is listed, every `UNIT-` ID it defines must be cited too", sensors)
 
 
 if __name__ == "__main__":

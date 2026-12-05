@@ -74,13 +74,9 @@ Unit gets its own approval and its own gate. Application code never goes under `
 
 ## When it runs
 
-Always, for every Unit in the plan, in dependency order. Process the Units in the order
-`python3 <skill>/scripts/aidlc.py sensor unit-dag inception/units-generation/unit-of-work-dependency.md`
-accepts: a Unit comes after every Unit it depends on.
+Always, for every Unit in the plan, in dependency order. Process the Units in topological order of `inception/units-generation/unit-of-work-dependency.md`, after `python3 <skill>/scripts/aidlc.py sensor unit-dag inception/units-generation/unit-of-work-dependency.md` reports no findings: a Unit comes after every Unit it depends on.
 
-When Units Generation did not run for this scope (refactor, bugfix, poc, express and the
-other incremental scopes), the work has one Unit. Name it `main` and give it one line in
-`## Unit Progress`: `- main: code-generation=[ ]`. Use `main` in every path and audit event below.
+If `inception/units-generation/unit-of-work.md` does not exist, there is one Unit named `main`. The first per-unit stage that runs for a Unit writes its `## Unit Progress` line, listing every for_each stage in the scope, each `[ ]` (for example `- main: functional-design=[ ] code-generation=[ ]`). Later stages only update their own mark. This covers the incremental scopes (refactor, bugfix, poc, express and the others), where Units Generation did not run. Use `main` in every path and audit event below.
 
 A Unit is skipped only when the person removed it from the plan:
 `python3 <skill>/scripts/aidlc.py audit STAGE_SKIPPED stage=code-generation unit=<unit> reason=<why>`.
@@ -105,7 +101,7 @@ Never invent the content of a missing input. Scope the work from what exists.
 ## Steps
 
 1. Record the start: `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=code-generation unit=<unit>`,
-   and set the Unit's mark to `[-]`. Read the inputs above. Name the workspace root from `aidlc-state.md`.
+   and set `Active stage` to `code-generation` and the Unit's mark to `[-]`. Read the inputs above. Name the workspace root from `aidlc-state.md`.
    On brownfield work, find the files this Unit changes in the code knowledge base and in the code itself.
    Map each acceptance criterion of the Unit's stories to the code it needs.
 
@@ -161,7 +157,7 @@ Never invent the content of a missing input. Scope the work from what exists.
    `python3 <skill>/scripts/aidlc.py answers construction/<unit>/code-generation-questions.md`, and record
    `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=code-generation unit=<unit> question_kind=plan-approval decision=<approve|revise>`.
    On `revise`, change the plan and the test instructions as the person asked, repeat this step, and do not generate.
-   On `approve`, continue. A question about the plan gets this question, so the person sees the plan before anything is built.
+   On `approve`, continue. A later plan question appends a new `## Question N`; never rewrite an earlier one. A question about the plan gets this question, so the person sees the plan before anything is built.
    Application code is never written before `approve`. A change to the approved plan after approval goes back to this
    question, with the change written into the plan as its own step first.
 
@@ -196,8 +192,7 @@ Never invent the content of a missing input. Scope the work from what exists.
      plan does not run CI Pipeline or the repository has no CI configuration. Record it here, never as run;
    - `## Deviations` from the plan.
 
-7. Trace the Unit. Write `construction/<unit>/code-generation/traceability.json`. `upstream_ids` lists every criterion
-   (`US-001.2`) of the Unit's stories, each derived NFR (`NFR-001.1`) and each rule (`BR1.1`) of this Unit. Each `OK` row's
+7. Trace the Unit. Write `construction/<unit>/code-generation/traceability.json`. `upstream_ids` lists every criterion (`US-001.2`) of the Unit's stories, each derived NFR (`NFR-001.1`) and each rule (`BR1.1`) of this Unit. When the Unit has no stories, no rules and no NFR design, `upstream_ids` falls back as functional-design Step 6 does: every `FR-` ID on this Unit's rows of the story map, otherwise every `FR-` ID that `requirements.md` defines. Each `OK` row's
    `target` is one existing workspace file, a code or test file, which you must check by hand. An `N/A` row takes its
    reason as `target`. A handoff to another Unit names that Unit's `UNIT-` ID or directory name on its own. The Unit must be on the story's
    row, or the ID counts as uncovered. When the person asks to leave planned work out of this build, record each
@@ -233,7 +228,7 @@ Never invent the content of a missing input. Scope the work from what exists.
     the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already
     recorded it). Never record a HUMAN_TURN you did not receive. On approval, record `GATE_APPROVED stage=code-generation unit=<unit>`,
     set the mark to `[x]`, and record `STAGE_COMPLETED stage=code-generation unit=<unit>`. On a request for changes, record
-    `GATE_REJECTED stage=code-generation unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`.
+    `GATE_REJECTED stage=code-generation unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`. After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] code-generation` in `## Stage Progress` (or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage=code-generation`.
     A change requested after approval reopens Step 2 for the changed part, and the plan question of Step 3 comes back first.
 
 ## Artifacts

@@ -76,8 +76,9 @@ writes that, and it runs only when the person approves the plan.
 Conditional, per Unit. It runs when the Unit needs infrastructure mapped, a deployment
 architecture, or hosting resources. Otherwise skip it for that Unit:
 `python3 <skill>/scripts/aidlc.py audit STAGE_SKIPPED stage=infrastructure-design unit=<unit> reason=<why>`,
-and set the Unit's mark to `[S]`. The Unit's kind decides which artifacts it owes, using
-`produces_kinds` in this file's frontmatter.
+and set the Unit's mark to `[S]`. The Unit's kind decides which artifacts it owes, using `produces_kinds` in this file's frontmatter.
+
+If `inception/units-generation/unit-of-work.md` does not exist, there is one Unit named `main`. The first per-unit stage that runs for a Unit writes its `## Unit Progress` line, listing every for_each stage in the scope, each `[ ]` (for example `- main: functional-design=[ ] code-generation=[ ]`). Later stages only update their own mark.
 
 ## Inputs
 
@@ -96,7 +97,7 @@ topology from the NFR requirements and, on brownfield, the code knowledge base. 
 ## Steps
 
 1. Record the start: `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=infrastructure-design unit=<unit>`,
-   and set the Unit's mark to `[-]`. Read the inputs above.
+   and set `Active stage` to `infrastructure-design` and the Unit's mark to `[-]`. Read the inputs above.
 
 2. Identify the platform before you design anything. Look in the repository for existing deployment and
    infrastructure files and in `team-practices.md` for a deployment statement. Then ask the person which
@@ -124,12 +125,10 @@ topology from the NFR requirements and, on brownfield, the code knowledge base. 
 
 4. Collect the answers with `python3 <skill>/scripts/aidlc.py answers construction/<unit>/infrastructure-design-questions.md`.
    It exits 1 while any answer is empty. Flag vague answers ("cloud-based", "auto-scale", "standard
-   monitoring", "depends"), contradictions and missing sizing. For each one, add a follow-up `## Question N`,
-   end your turn and wait, and record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`. Repeat until nothing is ambiguous. A blanket reply such as "go with the recommended" answers the current questions only.
+   monitoring", "depends"), contradictions and missing sizing. For each one, append a new `## Question N` to the same file (never rewrite an earlier one). End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until nothing is ambiguous. A blanket reply such as "go with the recommended" answers the current questions only.
 
 5. Summary confirmation (declared `summary_confirmation: required`). Present the platform, the deployment
-   strategy, the services and the delivery approach. End your turn and wait. When the person replies,
-   record their words verbatim at the start of your next turn (`python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`). On confirmation, record
+   strategy, the services and the delivery approach. End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=infrastructure-design unit=<unit>`.
    Follow `references/protocol/summary.md`. Do not write the artifacts before this confirmation.
 
@@ -185,8 +184,7 @@ topology from the NFR requirements and, on brownfield, the code knowledge base. 
     (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. On approval, record
     `GATE_APPROVED stage=infrastructure-design unit=<unit>`, set the mark to `[x]`, and record
     `STAGE_COMPLETED stage=infrastructure-design unit=<unit>`. On a request for changes, record
-    `GATE_REJECTED stage=infrastructure-design unit=<unit>`, set the mark back to `[-]`, and revise under
-    `references/protocol/governance.md`.
+    `GATE_REJECTED stage=infrastructure-design unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`. After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] infrastructure-design` in `## Stage Progress` (or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage=infrastructure-design`.
 
 ## Artifacts
 

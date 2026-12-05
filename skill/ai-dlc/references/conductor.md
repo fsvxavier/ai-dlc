@@ -144,6 +144,27 @@ The first per-unit stage writes that line for each Unit. Every audit event for a
 (`- [x] <slug>`, or `[S]` when every Unit skipped it) and record `STAGE_COMPLETED stage=<slug>`.
 `aidlc.py next` prints the first Unit that still needs the stage.
 
+## Extensions
+
+Extensions are opt-in rule packs under `references/extensions/<name>/`. Each has its rules (`<name>.md`) and an opt-in question
+(`<name>.opt-in.md`). The state's `## Extensions` table holds one row per extension, `| <name> | yes or no | <timestamp> |`.
+
+1. Asked once: `requirements-analysis` asks each opt-in question that has no row yet, and records the answer as its own steps say.
+   An extension with no row is not decided, and it is not enforced.
+2. Loaded at each stage: when a stage starts, read the table. For each row marked `yes`, read `references/extensions/<name>/<name>.md`
+   and apply the rules in its "Stage applicability" table for this stage's slug. A stage that is not in the table has no checks
+   from that pack.
+3. Enforced as blocking: a `Not Met` rule holds the gate, as `references/protocol/sensors.md` (section "Extension rules (blocking)")
+   describes. Only the person can accept a finding.
+
+The extensions are not ceremony keys: the scope does not switch them off, and the state's table is the only place that decides.
+
+## Companions
+
+Three read-only companions answer requests that come up during or after a run. Load the one the person asks for:
+`references/companion/status.md` (where the intent stands), `references/companion/replay.md` (the story from the audit log, in chat)
+and `references/companion/outcomes-pack.md` (a handover file under `verification/`).
+
 ## Waits and human turns
 
 Any time you ask the person something, end your turn and wait. At the start of your next turn, record

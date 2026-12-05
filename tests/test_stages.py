@@ -1,7 +1,7 @@
-"""Stage files: frontmatter contract for the initialization, ideation, inception and construction groups.
+"""Stage files: frontmatter contract for the five groups (33 stages) and their cross-stage checks.
 
-Later tasks extend this file with the operation group and with the cross-stage
-checks (total count, ALWAYS and for_each sets, consumes producers).
+Task 8 created this file; tasks 9-11 extended it per group. Task 11 added the operation
+group, the total count and the cross-stage checks (ALWAYS set, for_each set, consumes producers).
 """
 import re
 import unittest
@@ -61,12 +61,28 @@ CONSTRUCTION = {
     "build-and-test": "3.6",
     "ci-pipeline": "3.7",
 }
-GROUP = {**INITIALIZATION, **IDEATION, **INCEPTION, **CONSTRUCTION}
+OPERATION = {
+    "deployment-pipeline": "4.1",
+    "environment-provisioning": "4.2",
+    "deployment-execution": "4.3",
+    "observability-setup": "4.4",
+    "incident-response": "4.5",
+    "performance-validation": "4.6",
+    "feedback-optimization": "4.7",
+}
+GROUP = {**INITIALIZATION, **IDEATION, **INCEPTION, **CONSTRUCTION, **OPERATION}
 EXPECTED_ORDER = {
     "initialization": INITIALIZATION,
     "ideation": IDEATION,
     "inception": INCEPTION,
     "construction": CONSTRUCTION,
+    "operation": OPERATION,
+}
+TOTAL_STAGES = 33
+# Operation stages whose live steps (deploy, provision, apply, load test, live query) need the opt-in.
+OPERATION_LIVE = {
+    "environment-provisioning", "deployment-execution", "observability-setup",
+    "performance-validation", "feedback-optimization",
 }
 ALWAYS = {
     "workspace-scaffold", "workspace-detection", "state-init",
@@ -104,14 +120,14 @@ class TestStageFiles(unittest.TestCase):
         for key, path in self.files.items():
             self.parsed[key] = aidlc.parse_frontmatter(path.read_text(encoding="utf-8"))
 
-    def test_group_has_three_init_seven_ideation_nine_inception_and_seven_construction_files(self):
+    def test_group_has_three_init_seven_ideation_nine_inception_seven_construction_and_seven_operation_files(self):
         for phase, expected in EXPECTED_ORDER.items():
             found = sorted(slug for group, slug in self.files if group == phase)
             self.assertEqual(found, sorted(expected), msg=phase)
-        self.assertEqual(len(self.files), 26)
+        self.assertEqual(len(self.files), 33)
 
     def test_every_file_parses(self):
-        self.assertEqual(len(self.parsed), 26)
+        self.assertEqual(len(self.parsed), 33)
         for key, fm in self.parsed.items():
             self.assertIsInstance(fm, dict, msg=str(key))
 
@@ -157,7 +173,7 @@ class TestStageFiles(unittest.TestCase):
     def test_loader_reads_group_in_order(self):
         stages = [s for s in aidlc.load_stages(SKILL_DIR) if s.phase in EXPECTED_ORDER]
         self.assertEqual(
-            [s.slug for s in stages], [*INITIALIZATION, *IDEATION, *INCEPTION, *CONSTRUCTION],
+            [s.slug for s in stages], [*INITIALIZATION, *IDEATION, *INCEPTION, *CONSTRUCTION, *OPERATION],
         )
         self.assertEqual(
             [s.order for s in stages],
@@ -264,13 +280,13 @@ TRACE_PATH = re.compile(r"construction/<unit>/[\w-]+/traceability\.json")
 
 
 class TestPhaseProtocolRules(unittest.TestCase):
-    """Protocol rules the inception and construction stages must follow (task 9 and 10 review fixes)."""
+    """Protocol rules the inception, construction and operation stages must follow (tasks 9-11)."""
 
     def setUp(self):
         self.bodies = {}
         self.fm = {}
         for key, path in _group_files().items():
-            if key[0] not in ("inception", "construction"):
+            if key[0] not in ("inception", "construction", "operation"):
                 continue
             text = path.read_text(encoding="utf-8")
             self.bodies[key[1]] = _body(text)
@@ -492,6 +508,103 @@ class TestConstructionStageRules(unittest.TestCase):
         sensors = _normalized(_section(self.bodies["build-and-test"], "Sensors", "Learn"))
         self.assertIn("add `inception/units-generation/unit-of-work.md` to `--upstream` when it exists", sensors)
         self.assertIn("when `unit-of-work.md` is listed, every `UNIT-` ID it defines must be cited too", sensors)
+
+
+class TestStageSet(unittest.TestCase):
+    """Cross-stage checks over the whole stage set (task 11)."""
+
+    def setUp(self):
+        self.stages = aidlc.load_stages(SKILL_DIR)
+        self.slugs = {stage.slug for stage in self.stages}
+
+    def test_total_33(self):
+        self.assertEqual(len(self.stages), TOTAL_STAGES)
+        self.assertEqual(len(_group_files()), TOTAL_STAGES)
+
+    def test_always_11(self):
+        always = {stage.slug for stage in self.stages if stage.execution == "ALWAYS"}
+        self.assertEqual(always, ALWAYS)
+        self.assertEqual(len(always), 11)
+
+    def test_for_each_5(self):
+        per_unit = {stage.slug for stage in self.stages if stage.for_each}
+        self.assertEqual(per_unit, PER_UNIT)
+        self.assertEqual(len(per_unit), 5)
+        for stage in self.stages:
+            if stage.for_each:
+                self.assertEqual(stage.for_each, "unit", msg=stage.slug)
+
+    def test_requires_stage_names_known_stages(self):
+        for stage in self.stages:
+            for upstream in stage.requires_stage:
+                self.assertIn(upstream, self.slugs, msg=f"{stage.slug} requires {upstream}")
+
+    def test_required_consumes_have_producer(self):
+        produced = set()
+        for stage in self.stages:
+            produced.update(stage.produces)
+            produced.update(stage.optional_produces)
+        for stage in self.stages:
+            for entry in stage.consumes:
+                if entry.get("required"):
+                    self.assertIn(entry["artifact"], produced,
+                                  msg=f"{stage.slug} consumes {entry['artifact']} with no producer")
+
+
+class TestOperationStageRules(unittest.TestCase):
+    """Operation stages: the opt-in gate, the secret rule and the action steps (task 11).
+
+    The doc-guard tests read the wording of the stage files. They catch a deleted rule; they do
+    not show that an agent follows it.
+    """
+
+    ACTION_STEP = re.compile(r"^\d+\. (?:\*\*)?(Deploy|Provision|Apply|Migrate|Push|Execute|Run|Roll back)\b")
+    CODE_SPAN = re.compile(r"`([^`]*)`")
+    ACTION_WORD = re.compile(r"\b(deploy|apply|provision|migrate|destroy)\b", re.IGNORECASE)
+    OPT_IN_CONDITION = "operation_opt_in: true"
+
+    def setUp(self):
+        self.bodies = {}
+        for (phase, slug), path in _group_files().items():
+            if phase == "operation":
+                self.bodies[slug] = _body(path.read_text(encoding="utf-8"))
+
+    def test_operation_group_has_the_seven_stages(self):
+        self.assertEqual(set(self.bodies), set(OPERATION))
+
+    def test_live_stages_name_the_opt_in_condition(self):
+        for slug in OPERATION_LIVE:
+            self.assertIn(self.OPT_IN_CONDITION, self.bodies[slug], msg=slug)
+
+    def test_live_stages_offer_the_opt_in_question_with_other_and_recommended(self):
+        for slug in OPERATION_LIVE:
+            body = self.bodies[slug]
+            self.assertIn("## Question N: Operation opt-in", body, msg=slug)
+            self.assertIn("X) Other (please specify)", body, msg=slug)
+            self.assertIn("(Recommended)", body, msg=slug)
+            self.assertIn("question_kind=operation-opt-in", body, msg=slug)
+
+    def test_doc_guard_deploy_steps_carry_the_opt_in_in_the_same_step(self):
+        for slug, body in self.bodies.items():
+            for step in _steps(body):
+                text = _normalized(step)
+                in_code = any(self.ACTION_WORD.search(span) for span in self.CODE_SPAN.findall(text))
+                is_action = bool(self.ACTION_STEP.match(text)) or in_code
+                if is_action:
+                    self.assertIn(self.OPT_IN_CONDITION, text,
+                                  msg=f"{slug}: action step without the opt-in: {text[:70]!r}")
+
+    def test_doc_guard_artifacts_never_hold_secrets_or_account_identifiers(self):
+        for slug, body in self.bodies.items():
+            self.assertIn("secret value", body, msg=slug)
+            self.assertIn("account identifier", body, msg=slug)
+
+    def test_doc_guard_nothing_runs_remediation_in_incident_response(self):
+        self.assertIn("never runs a remediation", _normalized(self.bodies["incident-response"]).lower())
+
+    def test_doc_guard_feedback_optimization_leaves_phase_close_to_the_conductor(self):
+        self.assertIn("conductor", self.bodies["feedback-optimization"])
+        self.assertIn("Do not write `verification/phase-check-operation.md`", self.bodies["feedback-optimization"])
 
 
 if __name__ == "__main__":

@@ -8,7 +8,6 @@ keywords:
 description: Clean up existing code
 skeleton: off
 existing_code: true
-review_cap: advisory
 guard_policy: off
 sensors: on
 learnings: on

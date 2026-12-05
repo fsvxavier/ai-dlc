@@ -6,7 +6,6 @@ keywords:
   - lightweight
 description: "Lightest run: requirements to deploy, no design pass, no reviewers"
 skeleton: off
-existing_code: false
 review_cap: none
 guard_policy: off
 sensors: off

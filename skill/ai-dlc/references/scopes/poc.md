@@ -8,7 +8,6 @@ keywords:
   - spike
 description: Prove feasibility fast
 skeleton: on
-existing_code: false
 review_cap: advisory
 guard_policy: off
 sensors: on

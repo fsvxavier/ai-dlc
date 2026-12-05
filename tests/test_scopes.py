@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from tests._load import load_aidlc
+from tests.test_repo import VENDOR_PATTERNS
 
 aidlc = load_aidlc()
 
@@ -20,9 +21,14 @@ SCOPE_COUNTS = {
     "refactor": 10, "security-patch": 10, "express": 10, "bugfix": 9, "poc": 8, "lean": 6,
 }
 SCOPE_FIELDS = (
-    "name", "depth", "keywords", "description", "skeleton", "existing_code", "review_cap",
-    "guard_policy", "sensors", "learnings", "summary_confirmation", "plan_approval", "collaborators",
+    "name", "depth", "keywords", "description", "skeleton", "guard_policy", "sensors",
+    "learnings", "summary_confirmation", "plan_approval", "collaborators",
 )
+# Keys that the v2 sources set on only some scopes. An absent key means the default in scopes.md.
+OPTIONAL_KEYS = {
+    "existing_code": {"bugfix", "lean", "refactor", "security-patch"},
+    "review_cap": {"bugfix", "classic", "express", "lean", "poc", "workshop"},
+}
 LEAN_STAGES = {
     "workspace-scaffold", "workspace-detection", "state-init",
     "requirements-analysis", "code-generation", "build-and-test",
@@ -53,6 +59,14 @@ class TestScopeFiles(unittest.TestCase):
                 self.assertIn(field, fm, msg=f"{name}: missing {field}")
             self.assertNotIn("runner", fm, msg=f"{name}: runner must be dropped")
             self.assertEqual(fm["name"], name, msg=name)
+
+    def test_optional_keys_only_where_v2_sets_them(self):
+        for key, names in OPTIONAL_KEYS.items():
+            present = {name for name, fm in self.fm.items() if key in fm}
+            self.assertEqual(present, names, msg=key)
+
+    def test_workshop_test_strategy_is_minimal(self):
+        self.assertEqual(self.fm["workshop"]["testStrategy"], "Minimal")
 
     def test_depth_is_one_of_the_three_levels(self):
         for name, fm in self.fm.items():
@@ -98,10 +112,11 @@ class TestScopeFiles(unittest.TestCase):
         self.assertRegex(body, r"(?i)confirm", msg="lean.md must require the person's confirmation")
 
     def test_scope_bodies_do_not_name_cloud_vendors_or_tools(self):
-        banned = re.compile(r"(?i)\b(aws|cdk|cloudformation|terraform|bedrock|azure|gcp)\b")
+        compiled = [re.compile(pattern, re.IGNORECASE) for pattern in VENDOR_PATTERNS]
         for path in sorted(SCOPES_DIR.glob("*.md")):
             text = path.read_text(encoding="utf-8")
-            self.assertIsNone(banned.search(text), msg=path.name)
+            for rx in compiled:
+                self.assertIsNone(rx.search(text), msg=f"{path.name}: {rx.pattern}")
 
 
 class TestScopesIndex(unittest.TestCase):

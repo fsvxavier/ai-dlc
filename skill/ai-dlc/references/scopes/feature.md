@@ -4,8 +4,6 @@ depth: Standard
 keywords: []
 description: Full lifecycle for new features, practical depth
 skeleton: on
-existing_code: false
-review_cap: advisory
 guard_policy: off
 sensors: on
 learnings: on

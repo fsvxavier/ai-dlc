@@ -7,8 +7,6 @@ keywords:
   - infra
 description: Infrastructure changes
 skeleton: on
-existing_code: false
-review_cap: advisory
 guard_policy: off
 sensors: on
 learnings: on

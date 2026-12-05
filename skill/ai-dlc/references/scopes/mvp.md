@@ -6,8 +6,6 @@ keywords:
   - minimum viable
 description: Skip operations, ship the core
 skeleton: on
-existing_code: false
-review_cap: advisory
 guard_policy: off
 sensors: on
 learnings: on

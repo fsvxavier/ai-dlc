@@ -4,8 +4,6 @@ depth: Comprehensive
 keywords: []
 description: Regulated enterprise feature, full audit trail
 skeleton: on
-existing_code: false
-review_cap: advisory
 guard_policy: strict
 sensors: on
 learnings: on

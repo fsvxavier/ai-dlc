@@ -4,7 +4,6 @@ depth: Standard
 keywords: []
 description: "V1-style ceremony through Inception and Construction - the implicit default"
 skeleton: off
-existing_code: false
 review_cap: advisory
 guard_policy: off
 sensors: on

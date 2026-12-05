@@ -33,33 +33,35 @@ A scope decides which stages of the 33 run. Membership lives in each stage file'
 
 ## Ceremony keys
 
-Each scope file sets these keys. The conductor reads them from the scope file.
+Each scope file sets these keys. The conductor reads them from the scope file. `—` means the scope file omits the key, and the rules under the list below apply.
 
 | Scope | depth | skeleton | existing_code | review_cap | guard_policy | sensors | learnings | summary_confirmation | plan_approval | collaborators |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `bugfix` | Minimal | off | true | advisory | off | on | off | off | on | off |
-| `classic` | Standard | off | false | advisory | off | on | on | off | on | off |
-| `enterprise` | Comprehensive | on | false | advisory | strict | on | on | on | on | on |
-| `express` | Minimal | off | false | none | off | off | off | off | off | off |
-| `feature` | Standard | on | false | advisory | off | on | on | on | on | off |
-| `infra` | Standard | on | false | advisory | off | on | on | on | on | off |
+| `classic` | Standard | off | — | advisory | off | on | on | off | on | off |
+| `enterprise` | Comprehensive | on | — | — | strict | on | on | on | on | on |
+| `express` | Minimal | off | — | none | off | off | off | off | off | off |
+| `feature` | Standard | on | — | — | off | on | on | on | on | off |
+| `infra` | Standard | on | — | — | off | on | on | on | on | off |
 | `lean` | Minimal | off | true | off | off | advisory | off | off | on | off |
-| `mvp` | Standard | on | false | advisory | off | on | on | on | on | off |
-| `poc` | Minimal | on | false | advisory | off | on | on | on | off | off |
-| `refactor` | Minimal | off | true | advisory | off | on | on | on | on | off |
-| `security-patch` | Minimal | off | true | advisory | off | on | on | on | on | off |
-| `workshop` | Standard | on | false | advisory | off | on | on | on | on | off |
+| `mvp` | Standard | on | — | — | off | on | on | on | on | off |
+| `poc` | Minimal | on | — | advisory | off | on | on | on | off | off |
+| `refactor` | Minimal | off | true | — | off | on | on | on | on | off |
+| `security-patch` | Minimal | off | true | — | off | on | on | on | on | off |
+| `workshop` | Standard | on | — | advisory | off | on | on | on | on | off |
 
 What the keys mean:
 
 - `depth`: how much ceremony the stage bodies apply (Minimal, Standard, Comprehensive).
 - `skeleton`: whether the walking-skeleton ceremony runs. `bugfix`, `refactor`, `security-patch`, and `express` skip it, since they change a known codebase.
-- `existing_code`: whether the scope expects a codebase that already exists, so reverse-engineering applies.
+- `existing_code`: whether the scope expects a codebase that already exists, so reverse-engineering applies. An absent `existing_code` means it is detected by workspace-detection.
 - `review_cap`: how far reviewers go. `advisory` is one pass whose findings reach the person at the gate. `none` and `off` turn the reviewer pass off.
 - `guard_policy`: what happens when an input moves after approval. `off` records and announces the change. `strict` reopens the approval.
 - `sensors`: `on` runs the document checks and stops on a finding. `advisory` reports findings without stopping. `off` runs no checks.
 - `learnings`, `summary_confirmation`, `collaborators`: `on` or `off`. Collaborators are the support agents that join the lead agent.
 - `plan_approval`: `on` asks the person to approve the code plan before code generation. `off` shows one line naming the plan and lets the person ask to review it.
+
+An absent `review_cap` means no cap: each stage keeps its own reviewer class (adversarial by default). `off` (lean) means no reviewer pass.
 
 ## When to use each scope
 

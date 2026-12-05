@@ -1,13 +1,13 @@
 ---
 name: workshop
 depth: Standard
+testStrategy: Minimal
 keywords:
   - workshop
   - lab
   - training
 description: Facilitated group session with mandatory gates
 skeleton: on
-existing_code: false
 review_cap: advisory
 guard_policy: off
 sensors: on

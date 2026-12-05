@@ -52,7 +52,7 @@ required_sections:
   risk-and-sequencing-rationale: [Ordering Rationale, Risks]
   external-dependency-map: [Gated Dependencies]
 inputs: All Inception artifacts (requirements, stories, mockups, components, units, contracts), ideation/team-formation/ (when it ran), team-practices.md (when it ran)
-outputs: inception/delivery-planning/bolt-plan.md, team-allocation.md, risk-and-sequencing-rationale.md, external-dependency-map.md, inception/delivery-planning-questions.md, inception/verification/phase-check-inception.md (relative to the intent folder)
+outputs: inception/delivery-planning/bolt-plan.md, team-allocation.md, risk-and-sequencing-rationale.md, external-dependency-map.md, inception/delivery-planning-questions.md, verification/phase-check-inception.md (relative to the intent folder)
 ---
 
 # Delivery Planning

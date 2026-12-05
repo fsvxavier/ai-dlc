@@ -8,7 +8,8 @@ The pack lets a team own, operate and extend the delivered system without re-run
 
 ## Counts
 
-Take every count from `python3 <skill>/scripts/aidlc.py status`: the stages approved, failed and pending, and the total. Do not count
+Take every count from `python3 <skill>/scripts/aidlc.py status`: one line per mark (pending, in progress, awaiting human, in review,
+approved, skipped). Use the counts as printed; the total is their sum. Do not count
 artifacts by hand when the script already reports the figure.
 
 ## Sources

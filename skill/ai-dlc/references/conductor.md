@@ -153,7 +153,9 @@ Extensions are opt-in rule packs under `references/extensions/<name>/`. Each has
    An extension with no row is not decided, and it is not enforced.
 2. Loaded at each stage: when a stage starts, read the table. For each row marked `yes`, read `references/extensions/<name>/<name>.md`
    and apply the rules in its "Stage applicability" table for this stage's slug. A stage that is not in the table has no checks
-   from that pack.
+   from that pack. For `property-based-testing`, read the latest `DECISION_RECORDED question_kind=extension-mode` in `audit.md`: when its
+   `decision=partial`, enforce only PBT-02, PBT-03, PBT-07, PBT-08 and PBT-09 as blocking and report the other PBT rules as advisory
+   findings in the gate message. With no such record, every PBT rule is blocking.
 3. Enforced as blocking: a `Not Met` rule holds the gate, as `references/protocol/sensors.md` (section "Extension rules (blocking)")
    describes. Only the person can accept a finding.
 

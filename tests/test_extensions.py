@@ -136,6 +136,11 @@ class OptInTest(unittest.TestCase):
                 self.assertIn("[Answer]:", text)
                 self.assertEqual(text.count("(Recommended)"), 1, "exactly one recommended option")
 
+    def test_every_opt_in_heading_uses_a_question_number_placeholder(self):
+        for folder, base, opt_in in _pairs():
+            with self.subTest(file=opt_in.name):
+                self.assertIn("## Question N:", _read(opt_in))
+
     def test_every_opt_in_records_its_own_event(self):
         for folder, base, opt_in in _pairs():
             if folder == "_template":
@@ -151,6 +156,11 @@ class OptInTest(unittest.TestCase):
         self.assertIn("opt-in", text)
         self.assertIn("EXTENSION_DECIDED", text)
         self.assertIn("## Extensions", text)
+
+    def test_requirements_analysis_asks_opt_ins_even_without_gaps(self):
+        text = _read(REFERENCES_DIR / "stages" / "inception" / "requirements-analysis.md")
+        self.assertIn("Always add the extension opt-in questions", text)
+        self.assertIn("even when Step 5 finds no gaps", text)
 
     def test_state_row_round_trip_and_event_accepted(self):
         # The row format the opt-in writes must be read back as enabled by the script.
@@ -190,6 +200,22 @@ class EnforcementTest(unittest.TestCase):
         self.assertIn("references/extensions/", text)
         self.assertIn("extension-override", text)
 
+    def test_override_is_scoped_by_subject_and_stage(self):
+        for rel in ("protocol/sensors.md", "extensions/_template/_template.md", "knowledge/shared/audit-events.md"):
+            with self.subTest(file=rel):
+                text = _read(REFERENCES_DIR / rel)
+                self.assertIn("subject", text)
+                self.assertIn("unit=", text)
+        events = _read(REFERENCES_DIR / "knowledge" / "shared" / "audit-events.md")
+        self.assertIn("optional `subject`", events)
+        self.assertIn("per (`question_kind`,", events)
+
+    def test_conductor_applies_pbt_partial_mode(self):
+        text = _read(REFERENCES_DIR / "conductor.md")
+        self.assertIn("question_kind=extension-mode", text)
+        self.assertIn("decision=partial", text)
+        self.assertIn("PBT-02, PBT-03, PBT-07, PBT-08 and PBT-09", text)
+
     def test_conductor_loads_enabled_extensions(self):
         text = _read(REFERENCES_DIR / "conductor.md")
         self.assertIn("## Extensions", text)
@@ -228,6 +254,16 @@ class CompanionTest(unittest.TestCase):
             for command in re.findall(r"aidlc\.py\s+([a-z][a-z-]*)", text):
                 with self.subTest(companion=name, command=command):
                     self.assertIn(command, self.commands)
+
+    def test_counts_use_the_marks_the_script_prints(self):
+        for name, text in self.text.items():
+            with self.subTest(companion=name):
+                self.assertNotIn("failed", text.lower())
+        outcomes = self.text["outcomes-pack"]
+        for label in aidlc.MARK_LABELS.values():
+            with self.subTest(label=label):
+                self.assertIn(label, outcomes)
+        self.assertIn("the total is their sum", outcomes)
 
     def test_status_uses_status_and_validate_state(self):
         self.assertIn("aidlc.py status", self.text["status"])

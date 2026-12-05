@@ -14,7 +14,7 @@ chat. It writes no file, records no audit event and never changes the state or a
 ## Counts
 
 Take every count from the script, not from a manual tally: `python3 <skill>/scripts/aidlc.py status` gives the scope, the current
-stage and the marks. Quote its numbers as they are.
+stage and the marks. Quote its numbers as they are. The script prints one count per mark and no total; <total> is the sum of those counts.
 
 ## Render
 

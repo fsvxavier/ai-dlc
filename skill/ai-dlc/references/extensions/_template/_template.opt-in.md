@@ -1,12 +1,12 @@
 Load when: a stage asks the extension opt-in questions for an intent, or a new extension opt-in is written
 # Extension opt-in: template
 
-Copy the question below into the stage's questions file, as the next numbered question. Ask it once per intent. Record the
+Copy the question below into the stage's questions file, as the next numbered question. Ask it once per intent. Replace `N` in its heading with the next free number in that file. Record the
 answer as `## Recording the answer` in `references/extensions/_template/_template.md` says.
 
 Replace `<name>` with the pack folder name, and `<Name>` with its title.
 
-## Question: Enforce the <Name> rules for this intent?
+## Question N: Enforce the <Name> rules for this intent?
 
 Enabling this extension makes the <Name> rules blocking for every stage they apply to. Production-bound work should enable them.
 Prototypes and experiments can skip them.

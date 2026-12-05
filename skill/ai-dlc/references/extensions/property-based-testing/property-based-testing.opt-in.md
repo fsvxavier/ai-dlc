@@ -1,10 +1,10 @@
 Load when: a stage asks the extension opt-in questions for an intent, or the person asks to turn the property-based testing rules on, off or partial
 # Property-based testing extension: opt-in
 
-Copy the question below into the requirements-analysis questions file, as the next numbered question, once per intent. Record the
+Copy the question below into the requirements-analysis questions file, as the next numbered question, once per intent. Replace `N` in its heading with the next free number in that file. Record the
 answer as `## Recording the answer` in `references/extensions/_template/_template.opt-in.md` says, with `extension=property-based-testing`.
 
-## Question: Enforce the property-based testing (PBT) rules for this intent?
+## Question N: Enforce the property-based testing (PBT) rules for this intent?
 
 The PBT rules (PBT-01 to PBT-10) make code with business logic, data transformations, serialisation or stateful components tested with
 generated inputs, alongside the example tests. Projects with business logic, data transformations, serialisation or state should enable

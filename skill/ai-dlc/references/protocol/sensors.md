@@ -46,6 +46,8 @@ table. See `references/extensions/<name>/<name>.md`. These checks are blocking, 
   the gate again.
 - Only the person can accept a finding. Ask once, in the questions file. If they accept it, record
   `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=extension-override decision=accept subject=<RULE-ID>`.
+  Add `unit=<unit>` for a per-unit stage. The latest record per `question_kind` and `subject` stands, and an override applies only to
+  the stage (and unit) where it was recorded.
   Never accept a finding on your own.
 
 ## Quality targets

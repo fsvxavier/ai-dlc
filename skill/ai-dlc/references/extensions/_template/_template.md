@@ -36,7 +36,7 @@ terms (a managed key service, object storage, a central log service).
 
 1. `Load when:` as the first line.
 2. A short paragraph on what enabling the extension means.
-3. One question in the questions-file format of `references/protocol/questions.md`: `## Question: <title>`, the question text,
+3. One question in the questions-file format of `references/protocol/questions.md`: `## Question N: <title>` (N is replaced by the next free number in the stage's questions file), the question text,
    lettered options, one option marked `(Recommended)`, `X) Other (please specify)` last, and a blank `[Answer]:` tag.
 4. `## Recording the answer`: the record the stage writes once the answer is in:
 
@@ -59,6 +59,8 @@ Every rule in an enabled pack is blocking by default. For each stage the pack ap
   gate again.
 - Only the person can accept a finding. Ask once, in the stage's questions file. If they accept it, record
   `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=extension-override decision=accept subject=<RULE-ID>`.
+  Add `unit=<unit>` for a per-unit stage. An override applies only to the stage (and unit) where it was recorded. The latest
+  record per `question_kind` and `subject` stands.
   Never accept a finding on your own, and never record an override the person did not give.
 - The scope's `sensors` key does not switch an extension off. Only the opt-in does.
 - The gate's two replies keep their meaning. `Approve and continue` is not taken while a finding is open. The person answers

@@ -1,10 +1,10 @@
 Load when: a stage asks the extension opt-in questions for an intent, or the person asks to turn the security rules on or off
 # Security extension: opt-in
 
-Copy the question below into the requirements-analysis questions file, as the next numbered question, once per intent. Record the
+Copy the question below into the requirements-analysis questions file, as the next numbered question, once per intent. Replace `N` in its heading with the next free number in that file. Record the
 answer as `## Recording the answer` in `references/extensions/_template/_template.opt-in.md` says, with `extension=security`.
 
-## Question: Enforce the security rules for this intent?
+## Question N: Enforce the security rules for this intent?
 
 Enabling this extension makes the SECURITY rules (SECURITY-01 to SECURITY-15) blocking at every stage they apply to. The rules cover
 encryption, logging, access control, hardening, supply chain, integrity, alerting and failure handling. Production-bound work

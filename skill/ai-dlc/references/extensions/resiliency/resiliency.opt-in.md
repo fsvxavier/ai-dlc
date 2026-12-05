@@ -1,10 +1,10 @@
 Load when: a stage asks the extension opt-in questions for an intent, or the person asks to turn the resiliency rules on or off
 # Resiliency extension: opt-in
 
-Copy the question below into the requirements-analysis questions file, as the next numbered question, once per intent. Record the
+Copy the question below into the requirements-analysis questions file, as the next numbered question, once per intent. Replace `N` in its heading with the next free number in that file. Record the
 answer as `## Recording the answer` in `references/extensions/_template/_template.opt-in.md` says, with `extension=resiliency`.
 
-## Question: Apply the resiliency rules to this intent?
+## Question N: Apply the resiliency rules to this intent?
 
 Enabling this extension applies the RESILIENCY rules (RESILIENCY-01 to RESILIENCY-15) as design-time practices. They cover business
 goals, change management, observability, high availability, disaster recovery and continuous improvement. The rules are a starting

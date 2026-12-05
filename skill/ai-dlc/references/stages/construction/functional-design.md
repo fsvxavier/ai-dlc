@@ -203,7 +203,7 @@ as the domain design. Never invent the content of a missing input.
    and set the Unit's mark to `[R]`. Run the review as a separate pass that reads the design
    artifacts, the traceability file and `references/agents/architecture-reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_VERDICT stage=functional-design unit=<unit> verdict=READY`
-   or `verdict=NOT-READY`. The review is advisory: show a NOT-READY verdict at the gate. Stop
+   or `verdict=NOT-READY`. The review is adversarial (no `review_class` set). Stop
    after `reviewer_max_iterations: 2` revisions.
 
 9. Learnings: follow `references/protocol/learnings.md` before the gate.

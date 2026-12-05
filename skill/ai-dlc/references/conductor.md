@@ -31,7 +31,7 @@ Each stage file starts with a frontmatter block. The conductor reads these keys:
 
 | Key | Meaning |
 |---|---|
-| `slug`, `name`, `phase`, `order` | Identity. `phase` is one of ideation, inception, construction, operation. |
+| `slug`, `name`, `phase`, `order` | Identity. `phase` is one of initialization, ideation, inception, construction, operation. Initialization stages have no gate. |
 | `execution` | `ALWAYS` runs in every scope that lists the stage. `CONDITIONAL` runs when its `condition` holds. |
 | `condition` | Plain-language test for a conditional stage. Decide it with the person when it is unclear. |
 | `scopes` | The scopes that include the stage. A stage outside the active scope is recorded `[S]`. |
@@ -41,7 +41,7 @@ Each stage file starts with a frontmatter block. The conductor reads these keys:
 | `summary_confirmation` | `required` when the stage asks for a consolidated summary before it generates. See `references/protocol/summary.md`. |
 | `sensors` | Document checks to run. See `references/protocol/sensors.md`. |
 | `required_sections` | Headings each artifact must contain. |
-| `requires_stage`, `consumes` | Stages and artifacts that must exist first. |
+| `requires_stage`, `consumes`, `inputs` | Stages and artifacts that must exist first. `inputs` is the plain-language list of what the stage reads. |
 | `produces`, `produces_kinds`, `optional_produces`, `outputs` | Artifacts the stage writes. |
 | `for_each: unit` | The stage runs once per Unit. |
 | `workspace_requires` | Workspace conditions the stage depends on. |
@@ -58,7 +58,8 @@ The active scope is in `aidlc-state.md` under `## Scope Configuration`. Its file
 - `testStrategy`: how many tests the build writes (Minimal, Standard, Comprehensive). Absent means it follows `depth`.
   At the first completion message of a session, name both `depth` and `testStrategy`, and say the person can change either at a gate.
 - `review_cap`: the ceiling on reviewer passes. An absent key means no cap: each stage keeps its own
-  class. `advisory` means one pass whose findings go to the person at the gate. `off` or `none` means
+  class. `advisory` lowers each stage to the advisory class: its findings go to the person at the gate, and a stage's
+  `reviewer_max_iterations` still caps any revision (see `references/protocol/reviewer.md`). `off` or `none` means
   no reviewer pass at all.
 - `sensors`: `on` stops at a sensor finding. `advisory` reports the finding and continues. `off` runs no sensors.
 - `learnings`: `on` keeps the diary and asks about corrections. `off` keeps no diary.
@@ -74,13 +75,15 @@ The effective value of a key is the scope file's value, unless the person has ov
 ### Overriding ceremony
 
 The person may ask, in chat, to change a ceremony key for this intent (for example, "no reviewer
-for this one"). Confirm the value in one line, then record it:
+for this one"). Confirm the value in one line, then apply the one override rule:
 
-`python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=ceremony-<key> decision=<value>`
+1. Record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<current-slug> question_kind=ceremony-<key> decision=<value>`.
+   For example, `question_kind=ceremony-review_cap decision=off`.
+2. Add a note to `## Scope Configuration` of `aidlc-state.md`: `Ceremony override: <key>=<value>`.
+3. When the key is `depth`, also update the `Depth` line in that same section.
 
-For example, `question_kind=ceremony-review_cap decision=off`. The latest `DECISION_RECORDED` for a
-`question_kind` wins. Do not change ceremony through environment variables or by editing the scope file.
-Write the new value in `## Scope Configuration` of `aidlc-state.md` only as a note, `Ceremony override: <key>=<value>`.
+The latest `DECISION_RECORDED` for a `question_kind` wins. Do not change ceremony through environment variables or by
+editing the scope file. `changes.md` uses this same rule.
 
 ## Scope change
 
@@ -98,7 +101,11 @@ When the last in-scope stage of a phase completes, close the phase before you st
 
 1. Write `verification/phase-check-<phase>.md` in the intent folder, with a `## Verdict` section that reads
    `pass` or `stop` and the findings behind it. Phase boundary checks are listed in `references/protocol/governance.md`.
-2. Record `python3 <skill>/scripts/aidlc.py audit PHASE_COMPLETED phase=<phase> verdict=<pass|stop>`.
+2. After the closing stage's gate is approved and its `STAGE_COMPLETED` is recorded, record
+   `python3 <skill>/scripts/aidlc.py audit PHASE_COMPLETED phase=<phase> verdict=<pass|stop>`.
+
+The closing stage may already write the check and record `PHASE_COMPLETED` in its own steps (delivery-planning does
+this for inception). In that case the conductor does not repeat either step.
 
 Construction closes when its last in-scope stage completes. When `ci-pipeline` is out of scope or
 skipped, Construction closes on the last stage that did run. A `stop` verdict blocks the next phase until

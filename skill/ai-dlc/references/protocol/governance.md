@@ -10,8 +10,8 @@ When the person asks for changes at a gate:
 2. Read the person's words. Decide with them which route to take, and ask in chat if it is not clear:
    - **Keep.** The artifact stands. Only the named part changes.
    - **Modify.** Change the artifacts in place, for the named part only.
-   - **Redo.** Discard the partial artifacts and run the stage again. The questions file and its answers are kept, unless the
-     person says to start the questions afresh.
+   - **Redo.** Keep the partial artifacts and mark each one superseded, with a line at its top that names the redo. Then run the
+     stage again. The questions file and its answers are kept, unless the person says to start the questions afresh.
    Record the route with `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=revision-route decision=<keep|modify|redo>`.
 3. Revise. Re-run only the steps the change touches. Re-run the summary confirmation (`references/protocol/summary.md`) when a
    confirmed answer changed. Re-run the reviewer (`references/protocol/reviewer.md`) when a produced artifact changed.
@@ -48,6 +48,7 @@ The file has this shape:
 stop
 ```
 
-`## Verdict` is `pass` when every check is yes, and `stop` otherwise. Once the file is written, record
-`python3 <skill>/scripts/aidlc.py audit PHASE_COMPLETED phase=<phase> verdict=<pass|stop>`. A `stop` holds the next phase until the
+`## Verdict` is `pass` when every check is yes, and `stop` otherwise. The check is written before the closing stage's gate. On
+that gate's approval, after `STAGE_COMPLETED` is recorded, record
+`python3 <skill>/scripts/aidlc.py audit PHASE_COMPLETED phase=<phase> verdict=<pass|stop>`, as `delivery-planning.md` does for inception. A `stop` holds the next phase until the
 person decides what to do. Tell the person the verdict and where the check is.

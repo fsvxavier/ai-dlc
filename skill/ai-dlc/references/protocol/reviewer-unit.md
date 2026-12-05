@@ -7,8 +7,8 @@ limits below added.
 ## What the reviewer reads
 
 - The Unit's own artifacts for the stage, with their paths, and the Unit's questions file.
-- The shared inception contracts that pin the boundaries between Units: `inception/components.md`,
-  `inception/contract-summary.md` and `inception/unit-of-work.md`. Pass their paths in the review brief.
+- The shared inception contracts that pin the boundaries between Units: `inception/domain-design/components.md`,
+  `inception/contract-design/contract-summary.md` and `inception/units-generation/unit-of-work.md`. Pass their paths in the review brief.
 - For a Construction stage that changes code, the Unit's `code-summary.md`, its `traceability.json`, and the files listed
   under the Unit's `## Files` section. Review those files, not the whole workspace.
 
@@ -38,7 +38,7 @@ keep the read scope; the brief is the limit, so the reviewer must follow it.
 
 The scope's `guard_policy` applies to each Unit separately.
 
-- `off` or `relaxed`: a change to a Unit's reviewed artifacts after its review is noted in one line at the Unit's checkpoint,
+- `off`: a change to a Unit's reviewed artifacts after its review is noted in one line at the Unit's checkpoint,
   and the Unit's approval stands.
 - `strict`: a Unit whose reviewed artifacts changed after the review gets one recovery review before its checkpoint. Every
   approval of that Unit gets a fresh review, so a Unit changed again later is checked again.

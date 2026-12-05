@@ -80,6 +80,7 @@ def _subcommand_options():
 _INVOKE = re.compile(r"aidlc\.py\s+([a-z][a-z-]*)(?:\s+([a-z][a-z-]*))?([^\n`]*)")
 _FLAG = re.compile(r"(?<![\w-])(--[a-z][a-z-]*)")
 _AUDIT_EVENT = re.compile(r"aidlc\.py\s+audit\s+([A-Z_]+)")
+_BARE_EVENT = re.compile(r"\b([A-Z][A-Z_]*[A-Z])\s+(?=(?:stage|phase)=)")
 
 
 class ProtocolFilesTest(unittest.TestCase):
@@ -188,6 +189,15 @@ class CommandReferenceTest(unittest.TestCase):
                 if event not in aidlc.EVENTS:
                     bad.append((name, event))
         self.assertEqual(bad, [], f"unknown audit events: {bad}")
+
+    def test_bare_event_citations_are_known(self):
+        # A bare citation such as `GATE_PRESENTED stage=<slug>` is an event even without `audit`.
+        bad = []
+        for name, path in _present_files():
+            for event in _BARE_EVENT.findall(_read(path)):
+                if event not in aidlc.EVENTS:
+                    bad.append((name, event))
+        self.assertEqual(bad, [], f"unknown bare event citations: {bad}")
 
 
 if __name__ == "__main__":

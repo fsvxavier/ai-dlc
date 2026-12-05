@@ -23,8 +23,10 @@ Dispatch exactly the roles in the stage's `support_agents` list, and no others. 
   and write their contributions. The lead integrates and triages the objections. Round 2 runs only for knowledge disputes (see
   `references/protocol/collaborators.md`). Two rounds at most.
 - **`pipeline`.** An ordered chain. The stage lists its links in order: the lead first, then the support roles. Each link
-  reads the previous link's handoff and writes its own. After each link returns, note it in the stage's progress note. Resume a
-  chain by running the first link that has no handoff yet, and never repeat a finished link.
+  reads the previous link's handoff and writes its own. After each link returns, record
+  `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=pipeline-step decision=<link>-done` (for example
+  `decision=developer-done`). Resume a chain by running the first link that has no handoff yet, and never repeat a finished link.
+  The handoff file is the work product; the `pipeline-step` record is the progress record, and the latest one shows where the chain stopped.
 
 ## Running without a sub-agent host
 
@@ -76,4 +78,5 @@ back to the lead alone (`references/protocol/reviewer-repair.md`). The ensemble 
 ## Who speaks to the person
 
 Only you speak to the person. When a role needs a judgement from the person, you ask it as a question in the stage's questions
-file, with a blank `[Answer]:` tag, and wait.
+file, with a blank `[Answer]:` tag, end your turn and wait (HARD STOP). At the start of your next turn, record the reply verbatim with
+`python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.

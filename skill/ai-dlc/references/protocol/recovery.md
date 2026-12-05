@@ -9,7 +9,9 @@ Load when: a session resumes, `validate-state` reports a finding, the state file
 4. `aidlc-state.md`: the marks and the Unit lines.
 
 Then run `python3 <skill>/scripts/aidlc.py status` and `python3 <skill>/scripts/aidlc.py validate-state`. Resume at the first
-stage that is `[-]`, `[?]` or `[R]`. A `[?]` stage has a gate open, so show that gate again and wait for the person.
+stage that is `[-]`, `[?]` or `[R]`. A `[?]` stage has a gate open, so show that gate again, end your turn and wait (HARD STOP).
+At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
+(skip if a hook already recorded it).
 
 ## Cross-check: state against audit
 
@@ -18,11 +20,12 @@ case that matches:
 
 | Mark in state | What the audit shows | Action |
 |---|---|---|
-| `[x]` | No `GATE_APPROVED` for the stage | Set `[?]`, present the gate again and wait. Never record an approval you did not receive. |
-| `[?]` | A `GATE_PRESENTED` and no approval or rejection after it | Show the gate again and wait. Record nothing new. |
+| `[x]` | No `GATE_APPROVED` for the stage, and the stage is not in the initialization phase (those stages have no gate) | Set `[?]`, present the gate again and wait. Never record an approval you did not receive. |
+| `[?]` | A `GATE_PRESENTED` and no approval or rejection after it | Show the gate again, end your turn and wait. Record nothing new. |
 | `[?]` | No `GATE_PRESENTED` | Record `GATE_PRESENTED` for it, then show the gate. |
-| `[-]` or `[ ]` | A `GATE_APPROVED` after the last `GATE_PRESENTED` | The approval happened and the mark lags. Set `[x]`, and record `STAGE_COMPLETED` when it is missing. |
-| `[-]` | A `GATE_REJECTED` after the last `GATE_PRESENTED` | Revision is due. Revise as `governance.md` says, then present the gate again. |
+| `[-]` or `[ ]` | The last gate event for the stage is `GATE_REJECTED reason=restart` | Reopened by a restart (`changes.md`). It is not approved: do not set `[x]`. Work it again and present its gate when it is redone. |
+| `[-]` or `[ ]` | A `GATE_APPROVED` with no `GATE_REJECTED` after it | The approval happened and the mark lags. Set `[x]`, and record `STAGE_COMPLETED` when it is missing. |
+| `[-]` | A `GATE_REJECTED` after the last `GATE_PRESENTED` (not a restart) | Revision is due. Revise as `governance.md` says, then present the gate again. |
 | `[ ]` | A `STAGE_STARTED` with no completion after it | Set `[-]`. |
 | `[R]` | A `REVIEW_REQUESTED` with no `REVIEW_VERDICT` after it | The review did not finish. Run the review pass again as `reviewer.md` says. |
 | `[S]` | The scope includes the stage | The scope and the marks disagree. Treat it as a scope change (`changes.md`). |
@@ -44,9 +47,10 @@ before you act on it. If you cannot tell which words the person used, ask them t
 
 ## Corrupted state file
 
-If `aidlc-state.md` cannot be read or is missing sections, run `python3 <skill>/scripts/aidlc.py doctor`. It names the
-problem. Rebuild the marks from `audit.md`: an approval gives `[x]`, an open presentation gives `[?]`, and the Unit lines
-come from `unit-of-work.md`. Then record the resume point:
+If `aidlc-state.md` cannot be read or is missing sections, run `python3 <skill>/scripts/aidlc.py validate-state` and
+`python3 <skill>/scripts/aidlc.py status`. They name what cannot be read. `doctor` checks the install and the intent folder; it
+does not read the state file. Fix the state by hand: rebuild the marks from `audit.md`, where an approval gives `[x]` and an
+open presentation gives `[?]`, and take the Unit lines from `unit-of-work.md`. Then record the resume point:
 `python3 <skill>/scripts/aidlc.py audit RECOVERY_COMPLETED stage=<slug>`.
 
 ## Finishing a recovery

@@ -24,9 +24,9 @@ the conductor says to present again without re-running the stage.
 
 Read the reply in the person's own words. Put it in exactly one of five cases.
 
-1. **Approve.** The person accepts the stage as it stands ("Approve and continue", "Looks correct",
-   "yes, continue"). Go to the approval sequence below. Only the summary checkpoint in
-   `references/protocol/summary.md` uses "Looks correct" as its answer.
+1. **Approve.** The person accepts the stage as it stands ("Approve and continue", "yes, continue"). Go to the
+   approval sequence below. "Looks correct" is not a gate approval: it is the answer only to the summary checkpoint
+   in `references/protocol/summary.md`.
 2. **Request changes.** The person wants something different. This includes a conditional approval
    such as "ok, but rename the handler". Treat it as Request changes, not as approval. Their words are the
    feedback. Record `GATE_REJECTED`, set the stage back to `[-]`, and revise under `references/protocol/governance.md`.
@@ -46,9 +46,9 @@ the person meant.
 
 Entering the gate:
 
-1. Give the completion message (below).
-2. Record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=<slug>`, adding `unit=<unit>` for a
+1. Record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=<slug>`, adding `unit=<unit>` for a
    per-unit stage. Set the stage's mark to `[?]`.
+2. Give the completion message (below).
 3. End your turn and wait (HARD STOP).
 
 A stage with a reviewer pass runs that pass before this gate. It records `REVIEW_REQUESTED` before the pass and
@@ -101,7 +101,7 @@ two phrases are protocol tokens and stay in English, whatever language the perso
 Before and during every stage, check each line:
 
 - [ ] Every wait ends the turn, and the reply is recorded with `human-turn` before you act on it.
-- [ ] Every gate is recorded with `GATE_PRESENTED` before the person is asked.
+- [ ] Every gate is recorded with `GATE_PRESENTED` and marked `[?]` before its completion message is shown.
 - [ ] `GATE_APPROVED` is recorded before the mark becomes `[x]`.
 - [ ] Each open question is in the questions file with a blank `[Answer]:` tag.
 - [ ] The stage's steps ran in order, with no step skipped because of inferred intent.

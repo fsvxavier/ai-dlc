@@ -70,7 +70,8 @@ outputs: application code and tests in the workspace root (never under aidlc/); 
 
 Write the code and tests for one Unit in the workspace. The order is fixed: plan, then
 the person's approval of the plan, then the build, then the summary and the review. Each
-Unit gets its own approval and its own gate. Application code never goes under `aidlc/`.
+Unit gets its own approval and its own gate. When the scope's `plan_approval` is `off`, the separate plan question is skipped and
+the plan is shown at the Unit's gate instead. Application code never goes under `aidlc/`.
 
 ## When it runs
 
@@ -139,7 +140,7 @@ Never invent the content of a missing input. Scope the work from what exists.
    `## Test Setup` (framework and configuration), `## Run Command` (the exact command for this Unit's tests),
    `## Coverage Targets` and `## Test Data` (mocking and data guidance). The run command is scoped to this
    Unit: exact test file paths or an exact unit filter, runnable from the workspace root as written. A bare
-   project-wide command is not acceptable. Test count by depth: Minimal, about 5 to 15 tests for the Unit
+   project-wide command is not acceptable. Test count by `testStrategy` when the scope sets it, otherwise by depth: Minimal, about 5 to 15 tests for the Unit
    (one per requirement, plus a happy-path floor per component); Standard, 5 to 8 per component; Comprehensive,
    10 to 15 per component. A bugfix or security-patch keeps its targeted regression test at the narrowest level
    that reproduces the defect, whatever the depth.
@@ -222,7 +223,7 @@ Never invent the content of a missing input. Scope the work from what exists.
    mark to `[R]`. Only request the review once the Step 6 and Step 7 files exist. Run the review as a separate pass with
    `references/agents/architecture-reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_VERDICT stage=code-generation unit=<unit> verdict=READY` or `verdict=NOT-READY`.
-   The review is advisory. Stop after `reviewer_max_iterations: 2` revisions.
+   The review is adversarial (no `review_class` set). Stop after `reviewer_max_iterations: 2` revisions.
 
 10. Learnings: follow `references/protocol/learnings.md` before the gate.
 
@@ -232,7 +233,7 @@ Never invent the content of a missing input. Scope the work from what exists.
     recorded it). Never record a HUMAN_TURN you did not receive. On approval, record `GATE_APPROVED stage=code-generation unit=<unit>`,
     set the mark to `[x]`, and record `STAGE_COMPLETED stage=code-generation unit=<unit>`. On a request for changes, record
     `GATE_REJECTED stage=code-generation unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`. After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] code-generation` in `## Stage Progress` (or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage=code-generation`.
-    A change requested after approval reopens Step 2 for the changed part, and the plan question of Step 3 comes back first.
+    A change requested after approval reopens Step 2 for the changed part, and the plan question of Step 3 comes back first (unless `plan_approval` is `off`, when the changed plan is shown at this gate).
 
 ## Artifacts
 

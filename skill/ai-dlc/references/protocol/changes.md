@@ -26,20 +26,25 @@ answers unless the person asks for a fresh start.
 ## Restarting an earlier stage
 
 1. List the later stages that used the earlier stage's artifacts, and the artifacts they would have to redo.
-2. After the person confirms, record `GATE_REJECTED stage=<earlier-slug>` (its approval no longer stands) and set its mark to `[-]`.
-3. Set each later stage that has already run to `[ ]`. Their old approvals stay in the audit log. Each of them presents
-   its gate again when it is redone.
+2. After the person confirms, record `GATE_REJECTED stage=<earlier-slug> reason=restart` (its approval no longer stands; add
+   `unit=<unit>` for a per-unit stage) and set its mark to `[-]`.
+3. For each later stage whose mark is not `[ ]` or `[S]`, record `GATE_REJECTED stage=<later-slug> reason=restart` before the reset,
+   with `unit=<unit>` for each Unit whose mark is not `[ ]` or `[S]`. Then set the stage's mark to `[ ]` and reset its marks in
+   `## Unit Progress` to `[ ]`. The recorded restart stops `recovery.md` from re-approving the stage from its old approval.
+   Each of them presents its gate again when it is redone.
 4. Run `validate-state`, then `next`.
 
 ## Changing the depth or another ceremony key
 
-Use the override procedure in `conductor.md`: confirm the value in one line, then record
-`DECISION_RECORDED stage=<slug> question_kind=ceremony-<key> decision=<value>`. Write the `Depth` line in `aidlc-state.md` for
-depth. A change applies from the next stage's body. A stage already at its gate keeps its depth unless the person asks to revise it.
+Use the one override rule in `conductor.md`: confirm the value in one line, record
+`DECISION_RECORDED stage=<current-slug> question_kind=ceremony-<key> decision=<value>`, add the `Ceremony override:` note, and for
+depth also update the `Depth` line in `aidlc-state.md`. A change applies from the next stage's body. A stage already at its gate keeps its depth unless the person asks to revise it.
 
 ## Changing the scope
 
-Propose the new scope in chat with its reason, and wait for the person's confirmation. Then follow the scope change steps in
+Propose the new scope in chat with its reason, end your turn and wait (HARD STOP) for the person's confirmation. At the start of
+your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip if a hook already
+recorded it). Then follow the scope change steps in
 `conductor.md`: record `SCOPE_CHANGED from=<old> to=<new>`, update the `Scope:` line, set the stages that enter the scope from
 `[S]` to `[ ]`, set the stages that leave it to `[S]`, and run `validate-state`.
 

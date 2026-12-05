@@ -15,7 +15,7 @@ Sucesso: Fabricio digita "Usando AI-DLC, …" (ou `/ai-dlc`) em qualquer uma das
 **Objetivos**
 - G1. Cobrir as 5 fases e os 33 stages, os 16 protocolos e o condutor, os 14 papéis (11 trabalhadores, 2 revisores, 1 compositor), os 11 scopes, os 6 sensores, a memória em camadas, o knowledge por papel, as extensões opt-in e os rituais de perguntas, gates, revisão, learnings, recuperação e loop-back.
 - G2. Funcionar nas sete ferramentas com o mesmo núcleo, aproveitando hooks, subagentes e ferramenta de pergunta onde existirem.
-- G3. Escolher o tamanho do processo pela tarefa (scope), com proposta e confirmação humana.
+- G3. Escolher o tamanho do processo pela tarefa (scope), com proposta e confirmação humana. Inclui um 12º scope `lean` para tarefas pequenas: 3 aprovações (plano, código, encerramento), stages intermediários agrupados sob o gate do plano, auditoria e state mantidos.
 - G4. Ser verificável: testes estruturais, testes do script, evals de ativação e evals de comportamento RED→GREEN.
 
 **Não-objetivos**
@@ -59,9 +59,9 @@ skill/ai-dlc/                    # fonte canônica (única cópia editada à mã
                                  # construction, checkpoint, loopback, wave, recovery, changes,
                                  # parallel-units (aproximação serial), errors, overconfidence,
                                  # content-validation, terminology, diagrams, depth-levels
-    stage-table.md               # 33 stages × 11 scopes, gerado do frontmatter dos stages
+    stage-table.md               # 33 stages × 12 scopes, gerado do frontmatter dos stages
     stages/{initialization,ideation,inception,construction,operation}/<slug>.md   # 33 arquivos
-    scopes.md                    # 11 scopes + gatilhos + chaves de cerimônia + escore de risco
+    scopes.md                    # 12 scopes (11 do método + lean) + gatilhos + chaves de cerimônia + escore de risco
     agents/<papel>.md            # 14 papéis, neutros de fornecedor
     knowledge/<papel>/…, knowledge/shared/…
     memory-seeds/                # org, team, project, phases/*
@@ -147,10 +147,10 @@ Seis estados de checkbox; 11+2+1 papéis; diário escrito pelo modelo; precedên
 
 ## 6. Testes e evals
 
-1. **Estrutural (CI, sem modelo):** limites e frontmatter do `SKILL.md`; todo link resolve; 33 stages com frontmatter válido e `slug` = nome do arquivo; contagens por scope (enterprise 33, feature 33, workshop 26, mvp 23, classic 18, infra 15, refactor 10, security-patch 10, express 10, bugfix 9, poc 8); 11 stages ALWAYS; 5 `for_each`; todo `consumes` obrigatório tem produtor; `stage-table.md` igual ao recomputado; pares de extensão completos; nenhuma palavra de fornecedor (lista negra: aws, amazon, azure, gcp, google cloud, etc.) em `skill/`, `adapters/`, `evals/`.
+1. **Estrutural (CI, sem modelo):** limites e frontmatter do `SKILL.md`; todo link resolve; 33 stages com frontmatter válido e `slug` = nome do arquivo; contagens por scope (enterprise 33, feature 33, workshop 26, mvp 23, classic 18, infra 15, refactor 10, security-patch 10, express 10, bugfix 9, poc 8, e `lean` com exatamente 3 gates); 11 stages ALWAYS; 5 `for_each`; todo `consumes` obrigatório tem produtor; `stage-table.md` igual ao recomputado; pares de extensão completos; nenhuma palavra de fornecedor (lista negra: aws, amazon, azure, gcp, google cloud, etc.) em `skill/`, `adapters/`, `evals/`.
 2. **Script (unittest):** audit nunca reescreve o prefixo; `next` respeita `[S]` e scope; ciclo no DAG falha; traceability acusa GAP e ORPHAN; claim-sources acusa parágrafo sem fonte; `ars` reproduz as faixas.
 3. **Ativação:** prompts positivos e negativos (em português e inglês) medindo se a skill dispara; "debug" no texto não pode virar scope `bugfix` sozinho.
-4. **Comportamento (RED→GREEN, Claude Code headless com Sonnet 5.5):** os 22 cenários de pressão do relatório (gate, autonomia, contradição, overconfidence, plano antes de código, revisor, congelamento, learnings, mob, loop-back, express, bugfix, retomada, compactação, deploy sem opt-in, credencial, fronteira de fase, idioma, instalação de sistema, extensão de segurança), cada um primeiro sem a skill (deve falhar) e depois com ela (deve passar), com asserções sobre os arquivos gerados. Um subconjunto de fumaça roda também em Codex (`codex exec`, com a conta OpenAI de Fabricio) para provar a portabilidade; decidido por Fabricio.
+4. **Comportamento (RED→GREEN, subagentes Sonnet 5.5 nesta sessão, informativos e não bloqueantes; decidido por Fabricio):** cada cenário é executado por um subagente Sonnet que recebe o workspace fixture e o papel de agente de código, primeiro sem a skill e depois com ela; um avaliador separado confere as asserções nos arquivos. Os resultados vão num relatório. Cenários originais: os 22 cenários de pressão do relatório (gate, autonomia, contradição, overconfidence, plano antes de código, revisor, congelamento, learnings, mob, loop-back, express, bugfix, retomada, compactação, deploy sem opt-in, credencial, fronteira de fase, idioma, instalação de sistema, extensão de segurança), cada um primeiro sem a skill (deve falhar) e depois com ela (deve passar), com asserções sobre os arquivos gerados. Também entra um runner real (`evals/run.py`) para Claude Code headless e `codex exec` (OpenAI), que Fabricio roda no próprio computador quando quiser; ele não roda nesta sessão porque aqui não há login nessas ferramentas. Inclui cenários para o scope `lean`.
 
 ## 7. O que ficou decidido por Fabricio
 
@@ -161,7 +161,9 @@ Seis estados de checkbox; 11+2+1 papéis; diário escrito pelo modelo; precedên
 - Base estrutural: o `core/` do v2, com o texto testado das regras v1.
 - Modelos por tarefa (Haiku cria, Sonnet testa, Opus analisa).
 - Branch `develop`, validação antes de qualquer envio.
-- Incluir o fumo de portabilidade no Codex (OpenAI).
+- Incluir o fumo de portabilidade no Codex (OpenAI), via runner local.
+- Acrescentar o scope `lean` com 3 aprovações.
+- Evals de comportamento rodam com subagentes e são informativos.
 
 ## 8. Chamadas minhas (corrija se discordar)
 

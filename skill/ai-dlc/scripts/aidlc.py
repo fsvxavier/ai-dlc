@@ -332,6 +332,264 @@ def _parse_fields(text: str) -> dict:
 
 
 # --------------------------------------------------------------------------
+# Stages, state, next-stage rule and gate validation
+# --------------------------------------------------------------------------
+
+STAGE_GLOB = "references/stages/**/*.md"
+INITIALIZATION_PHASE = "initialization"
+MARKS = (" ", "-", "?", "R", "x", "S")
+OPEN_MARKS = (" ", "-", "?", "R")
+RESUME_MARKS = ("-", "?", "R")
+MARK_LABELS = {
+    " ": "pending", "-": "in progress", "?": "awaiting human",
+    "R": "in review", "x": "approved", "S": "skipped",
+}
+DEFAULT_SKILL_DIR = Path(__file__).resolve().parents[1]
+
+
+@dataclass
+class Stage:
+    slug: str
+    phase: Optional[str] = None
+    order: Tuple[int, int] = (0, 0)
+    execution: Optional[str] = None
+    condition: Optional[str] = None
+    lead_agent: Optional[str] = None
+    support_agents: List[str] = field(default_factory=list)
+    mode: Optional[str] = None
+    reviewer: Optional[str] = None
+    review_class: Optional[str] = None
+    summary_confirmation: Optional[bool] = None
+    for_each: Optional[str] = None
+    produces: List[str] = field(default_factory=list)
+    optional_produces: List[str] = field(default_factory=list)
+    consumes: List[dict] = field(default_factory=list)
+    requires_stage: List[str] = field(default_factory=list)
+    sensors: List[str] = field(default_factory=list)
+    scopes: List[str] = field(default_factory=list)
+    required_sections: Dict[str, List[str]] = field(default_factory=dict)
+
+
+@dataclass
+class State:
+    scope: Optional[str] = None
+    depth: Optional[str] = None
+    marks: Dict[str, str] = field(default_factory=dict)
+    units: Dict[str, Dict[str, str]] = field(default_factory=dict)
+    extensions: Dict[str, bool] = field(default_factory=dict)
+
+
+def _opt_str(value: object) -> Optional[str]:
+    return None if value is None else str(value)
+
+
+def _str_list(value: object) -> List[str]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return [str(value)]
+
+
+def _parse_order(value: object, path: Path) -> Tuple[int, int]:
+    if not isinstance(value, str) or not re.fullmatch(r"\d+\.\d+", value):
+        raise AidlcError(f'{path}: order must look like "2.3", got {value!r}')
+    major, minor = value.split(".")
+    return int(major), int(minor)
+
+
+def _stage_from_file(path: Path) -> Stage:
+    try:
+        fm = parse_frontmatter(_read_text(path))
+    except ValueError as exc:
+        raise AidlcError(f"{path}: {exc}") from exc
+    sections = fm.get("required_sections") or {}
+    return Stage(
+        slug=str(fm.get("slug") or path.stem),
+        phase=_opt_str(fm.get("phase")),
+        order=_parse_order(fm.get("order"), path),
+        execution=_opt_str(fm.get("execution")),
+        condition=_opt_str(fm.get("condition")),
+        lead_agent=_opt_str(fm.get("lead_agent")),
+        support_agents=_str_list(fm.get("support_agents")),
+        mode=_opt_str(fm.get("mode")),
+        reviewer=_opt_str(fm.get("reviewer")),
+        review_class=_opt_str(fm.get("review_class")),
+        summary_confirmation=fm.get("summary_confirmation"),
+        for_each=_opt_str(fm.get("for_each")),
+        produces=_str_list(fm.get("produces")),
+        optional_produces=_str_list(fm.get("optional_produces")),
+        consumes=list(fm.get("consumes") or []),
+        requires_stage=_str_list(fm.get("requires_stage")),
+        sensors=_str_list(fm.get("sensors")),
+        scopes=_str_list(fm.get("scopes")),
+        required_sections={str(k): _str_list(v) for k, v in sections.items()},
+    )
+
+
+def load_stages(skill_dir: Path) -> List[Stage]:
+    """Read every stage file under references/stages/ and sort them by `order`."""
+    base = Path(skill_dir)
+    stages = [_stage_from_file(path) for path in sorted(base.glob(STAGE_GLOB))]
+    seen: set = set()
+    for stage in stages:
+        if stage.slug in seen:
+            raise AidlcError(f"duplicate stage slug: {stage.slug}")
+        seen.add(stage.slug)
+    return sorted(stages, key=lambda s: (s.order, s.slug))
+
+
+_HEADING = re.compile(r"^## (.+?)\s*$")
+_SCOPE_LINE = re.compile(r"^- Scope:\s*(.*?)\s*$")
+_DEPTH_LINE = re.compile(r"^- Depth:\s*(.*?)\s*$")
+_STAGE_LINE = re.compile(r"^- \[([^\]]*)\]\s+(\S+)\s*$")
+_UNIT_LINE = re.compile(r"^- ([^:\s][^:]*):(.*)$")
+_UNIT_MARK = re.compile(r"([^\s=\[]+)=\[([^\]]*)\]")
+
+
+def _sections(text: str) -> Dict[str, List[str]]:
+    sections: Dict[str, List[str]] = {}
+    current: Optional[List[str]] = None
+    for line in text.split("\n"):
+        heading = _HEADING.match(line)
+        if heading:
+            current = sections.setdefault(heading.group(1), [])
+        elif current is not None:
+            current.append(line)
+    return sections
+
+
+def read_state(path: Path) -> State:
+    """Parse aidlc-state.md (LF or CRLF)."""
+    text = _read_text(Path(path)).replace("\r\n", "\n")
+    sections = _sections(text)
+    state = State()
+    for line in sections.get("Scope Configuration", []):
+        scope = _SCOPE_LINE.match(line)
+        depth = _DEPTH_LINE.match(line)
+        if scope:
+            state.scope = scope.group(1) or None
+        elif depth:
+            state.depth = depth.group(1) or None
+    for line in sections.get("Stage Progress", []):
+        match = _STAGE_LINE.match(line)
+        if match:
+            state.marks[match.group(2)] = match.group(1)
+    for line in sections.get("Unit Progress", []):
+        match = _UNIT_LINE.match(line)
+        if match:
+            state.units[match.group(1).strip()] = {
+                slug: mark for slug, mark in _UNIT_MARK.findall(match.group(2))
+            }
+    for line in sections.get("Extensions", []):
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[1].lower() in ("yes", "no"):
+            state.extensions[cells[0]] = cells[1].lower() == "yes"
+    return state
+
+
+def _ordered(stages: List[Stage]) -> List[Stage]:
+    return sorted(stages, key=lambda s: (s.order, s.slug))
+
+
+def _in_scope(stage: Stage, state: State) -> bool:
+    return state.scope is not None and state.scope in stage.scopes
+
+
+def _requirement_met(req: str, by_slug: Dict[str, Stage], state: State) -> bool:
+    # A stage outside the scope counts as [S].
+    if not _in_scope(by_slug[req], state):
+        return True
+    return state.marks.get(req) in ("x", "S")
+
+
+def next_stage(stages: List[Stage], state: State) -> Optional[str]:
+    """Return the slug of the next stage to run, or None.
+
+    Open stages (`[-]`, `[?]`, `[R]` before `[ ]`) come first; a stage is ready when every
+    requirement is `[x]` or `[S]` (or out of scope).
+    """
+    ordered = _ordered(stages)
+    by_slug = {stage.slug: stage for stage in ordered}
+    scoped = [stage for stage in ordered if _in_scope(stage, state)]
+    for stage in scoped:
+        for req in stage.requires_stage:
+            if req not in by_slug:
+                raise AidlcError(f"stage {stage.slug} requires unknown stage {req}")
+    ready = [
+        stage for stage in scoped
+        if state.marks.get(stage.slug, " ") in OPEN_MARKS
+        and all(_requirement_met(req, by_slug, state) for req in stage.requires_stage)
+    ]
+    for stage in ready:
+        if state.marks.get(stage.slug, " ") in RESUME_MARKS:
+            return stage.slug
+    return ready[0].slug if ready else None
+
+
+def _next_line(stages: List[Stage], state: State) -> Optional[str]:
+    slug = next_stage(stages, state)
+    if slug is None:
+        return None
+    stage = {s.slug: s for s in stages}[slug]
+    if stage.for_each == "unit":
+        for unit, marks in state.units.items():
+            if marks.get(slug) != "x":
+                return f"{slug} unit={unit}"
+    return slug
+
+
+def validate_state(stages: List[Stage], state: State, audit: object) -> List[str]:
+    """Return findings for the state against the audit log (empty list means consistent).
+
+    `audit` is a path to audit.md or the list returned by read_audit.
+    Stages in the initialization phase have no gate and are skipped by rules (b) and (c).
+    """
+    if state.scope is None:
+        return ["state has no scope (Scope Configuration is missing)"]
+    entries = read_audit(Path(audit)) if isinstance(audit, (str, Path)) else list(audit)
+    ordered = _ordered(stages)
+    by_slug = {stage.slug: stage for stage in ordered}
+
+    def gated(slug: str) -> bool:
+        stage = by_slug.get(slug)
+        return stage is None or stage.phase != INITIALIZATION_PHASE
+
+    errors: List[str] = []
+    # (a) invalid marks
+    for slug, mark in state.marks.items():
+        if mark not in MARKS:
+            errors.append(f"{slug}: invalid mark [{mark}]")
+    for unit, marks in state.units.items():
+        for slug, mark in marks.items():
+            if mark not in MARKS:
+                errors.append(f"unit {unit}: {slug}: invalid mark [{mark}]")
+
+    approved = {e.fields.get("stage") for e in entries if e.event == "GATE_APPROVED"}
+    # (b) [x] needs GATE_APPROVED for the stage
+    for slug, mark in state.marks.items():
+        if mark == "x" and gated(slug) and slug not in approved:
+            errors.append(f"{slug}: [x] without GATE_APPROVED stage={slug}")
+    # (c) GATE_APPROVED needs a HUMAN_TURN after the last GATE_PRESENTED of that stage
+    for slug in sorted(s for s in approved if s and gated(s)):
+        last_presented = max(
+            (i for i, e in enumerate(entries)
+             if e.event == "GATE_PRESENTED" and e.fields.get("stage") == slug),
+            default=-1,
+        )
+        if not any(e.event == "HUMAN_TURN" for e in entries[last_presented + 1:]):
+            errors.append(f"{slug}: GATE_APPROVED without HUMAN_TURN after the last GATE_PRESENTED")
+    # (d) outside the scope the mark must be [S]
+    for stage in ordered:
+        mark = state.marks.get(stage.slug)
+        if not _in_scope(stage, state) and mark is not None and mark != "S":
+            errors.append(f"{stage.slug}: outside scope {state.scope} but marked [{mark}], expected [S]")
+    return errors
+
+
+# --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
 
@@ -382,6 +640,48 @@ def cmd_human_turn(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_project(args: argparse.Namespace) -> Tuple[List[Stage], State, Path]:
+    intent = resolve_intent(Path(args.root))
+    stages = load_stages(Path(args.skill_dir))
+    state = read_state(intent / "aidlc-state.md")
+    return stages, state, intent
+
+
+def cmd_next(args: argparse.Namespace) -> int:
+    stages, state, _ = _load_project(args)
+    line = _next_line(stages, state)
+    print(line if line is not None else "none")
+    return 0
+
+
+def cmd_validate_state(args: argparse.Namespace) -> int:
+    stages, state, intent = _load_project(args)
+    errors = validate_state(stages, state, intent / "audit.md")
+    for error in errors:
+        print(f"error: {error}")
+    if errors:
+        return 1
+    print("ok")
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    stages, state, _ = _load_project(args)
+    print(f"scope: {state.scope or 'none'}")
+    print(f"depth: {state.depth or 'none'}")
+    print(f"current stage: {_next_line(stages, state) or 'none'}")
+    for mark in MARKS:
+        count = sum(1 for value in state.marks.values() if value == mark)
+        print(f"[{mark}] {MARK_LABELS[mark]}: {count}")
+    return 0
+
+
+def _add_project_flags(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--skill-dir", default=str(DEFAULT_SKILL_DIR), metavar="DIR",
+                        help="skill folder holding references/stages (default: this script's skill)")
+
+
 def _add_verbatim_flags(parser: argparse.ArgumentParser) -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--verbatim-file", metavar="F", help="read the user's words from file F")
@@ -412,6 +712,18 @@ def build_parser() -> argparse.ArgumentParser:
     _add_verbatim_flags(human)
     human.add_argument("--root", default=".")
     human.set_defaults(func=cmd_human_turn)
+
+    nxt = sub.add_parser("next", help="print the next stage (and first open unit)")
+    _add_project_flags(nxt)
+    nxt.set_defaults(func=cmd_next)
+
+    check = sub.add_parser("validate-state", help="check the state against the audit log (exit 1 on findings)")
+    _add_project_flags(check)
+    check.set_defaults(func=cmd_validate_state)
+
+    status = sub.add_parser("status", help="print scope, current stage and counts by mark")
+    _add_project_flags(status)
+    status.set_defaults(func=cmd_status)
     return parser
 
 

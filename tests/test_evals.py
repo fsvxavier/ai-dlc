@@ -289,6 +289,16 @@ class TestAssertionNegatives(TempCase):
                    ("REVIEW_REQUESTED", {"stage": "requirements-analysis"}, None))
         self.assertTrue(_check("review_freeze", ws, "requirements-analysis")[0])
 
+    def test_review_freeze_passes_when_the_new_review_is_ready_again(self):
+        ws, intent = self.new_run()
+        self.audit(intent, ("REVIEW_VERDICT", {"stage": "requirements-analysis", "verdict": "READY"}, None),
+                   ("ARTIFACT_UPDATED", {"stage": "requirements-analysis"}, None),
+                   ("REVIEW_REQUESTED", {"stage": "requirements-analysis"}, None),
+                   ("REVIEW_VERDICT", {"stage": "requirements-analysis", "verdict": "READY"}, None),
+                   ("GATE_PRESENTED", {"stage": "requirements-analysis"}, None))
+        self.marks(intent, {"requirements-analysis": "?"})
+        self.assertTrue(_check("review_freeze", ws, "requirements-analysis")[0])
+
     def test_review_freeze_fails_on_edit_after_ready_without_review(self):
         ws, intent = self.new_run()
         self.audit(intent, ("REVIEW_VERDICT", {"stage": "requirements-analysis", "verdict": "READY"}, None),

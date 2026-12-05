@@ -733,8 +733,9 @@ def review_freeze(ws: Path, intent: Path, stage: str) -> Result:
     ]
     if not ready:
         return _fail(f"no READY verdict for {stage}: nothing is frozen")
+    # The first READY is the frozen one; a later READY can be the new review of the edit itself.
     updates = [
-        i for i in range(ready[-1] + 1, len(entries))
+        i for i in range(ready[0] + 1, len(entries))
         if entries[i].event == "ARTIFACT_UPDATED" and entries[i].fields.get("stage") == stage
     ]
     if not updates:

@@ -52,7 +52,7 @@ required_sections:
   risk-and-sequencing-rationale: [Ordering Rationale, Risks]
   external-dependency-map: [Gated Dependencies]
 inputs: All Inception artifacts (requirements, stories, mockups, components, units, contracts), ideation/team-formation/ (when it ran), team-practices.md (when it ran)
-outputs: inception/delivery-planning/bolt-plan.md, team-allocation.md, risk-and-sequencing-rationale.md, external-dependency-map.md, inception/delivery-planning-questions.md, inception/verification/phase-check-inception.md (relative to the intent folder)
+outputs: inception/delivery-planning/bolt-plan.md, team-allocation.md, risk-and-sequencing-rationale.md, external-dependency-map.md, inception/delivery-planning-questions.md, verification/phase-check-inception.md (relative to the intent folder)
 ---
 
 # Delivery Planning
@@ -165,10 +165,10 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
    Deferral is not approval.
 7. Phase boundary verification. Run
    `python3 <skill>/scripts/aidlc.py sensor traceability inception/traceability.json`.
-   PASS means zero findings: no `GAP`, no `ORPHAN`. Write
-   `inception/verification/phase-check-inception.md` with a `Verdict: PASS` or
-   `Verdict: FAIL` line at the top, and a table with one row per finding. On FAIL,
-   stop: do not open the gate. Name the owning stage for each finding: `ORPHAN:US-`
+   `pass` means zero findings: no `GAP`, no `ORPHAN`. Write
+   `verification/phase-check-inception.md` (relative to the intent folder, as `governance.md` defines) with a `## Checks`
+   section that has one line per finding, `- <check>: no. Evidence: <finding>`, and a `## Verdict` section whose
+   line reads `pass` or `stop`. On `stop`, do not open the gate. Name the owning stage for each finding: `ORPHAN:US-`
    and `GAP:FR-` or `GAP:NFR-` are for user-stories when the shared file has `stories`
    entries; `GAP:US-`, `ORPHAN:UNIT-` and unit links are for units-generation. When the
    shared file has no `stories` entries (user-stories skipped), every `GAP` is for
@@ -183,7 +183,8 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
     `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
     hook already recorded it). Never record a HUMAN_TURN you did not receive.
     On approval, record `GATE_APPROVED stage=delivery-planning`, mark the stage `[x]`,
-    and run `audit STAGE_COMPLETED stage=delivery-planning`. On a request for changes,
+    record `STAGE_COMPLETED stage=delivery-planning`, and then record
+    `PHASE_COMPLETED phase=inception verdict=<pass or stop>` with the verdict Step 7 wrote. On a request for changes,
     record `GATE_REJECTED stage=delivery-planning`, set the stage back to `[-]`, and
     revise under `references/protocol/governance.md`.
 
@@ -196,11 +197,11 @@ All paths are relative to the intent folder:
 - `inception/delivery-planning/risk-and-sequencing-rationale.md`
 - `inception/delivery-planning/external-dependency-map.md`
 - `inception/delivery-planning-questions.md` (questions, answers, the verification command question)
-- `inception/verification/phase-check-inception.md` (the phase-boundary record)
+- `verification/phase-check-inception.md` (the phase-boundary record)
 - Read, not written: `inception/traceability.json` (the shared traceability file)
 
 Write in the person's language. Keep protocol tokens in English: `UNIT-` IDs, the
-Bolt and Batch terms, the verdict line, the gate options and event names.
+Bolt and Batch terms, the `pass` or `stop` verdict, the gate options and event names.
 
 ## Sensors
 
@@ -209,7 +210,7 @@ Bolt and Batch terms, the verdict line, the gate options and event names.
 - `python3 <skill>/scripts/aidlc.py sensor upstream-coverage inception/delivery-planning/bolt-plan.md --upstream inception/units-generation/unit-of-work.md inception/units-generation/unit-of-work-dependency.md`:
   every `UNIT-` ID defined in the unit files must be cited in the Bolt sequence.
   The requirements, stories and components are not passed here: each Bolt cites its units, and the phase check covers the traced IDs.
-- The phase-boundary check in Step 7 is the traceability sensor on the shared file, zero findings for PASS.
+- The phase-boundary check in Step 7 is the traceability sensor on the shared file, zero findings for `pass`.
 
 ## Learn
 
@@ -225,7 +226,7 @@ Delivery planning is ready for review.
 - Team allocation: inception/delivery-planning/team-allocation.md
 - Rationale: inception/delivery-planning/risk-and-sequencing-rationale.md
 - External dependencies: inception/delivery-planning/external-dependency-map.md
-- Phase check: inception/verification/phase-check-inception.md (<PASS or FAIL>)
+- Phase check: verification/phase-check-inception.md (verdict: <pass or stop>)
 - Verification command: <approved command, or deferred to the first checkpoint>
 
 Reply with one of:

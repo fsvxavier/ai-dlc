@@ -70,7 +70,8 @@ outputs: application code and tests in the workspace root (never under aidlc/); 
 
 Write the code and tests for one Unit in the workspace. The order is fixed: plan, then
 the person's approval of the plan, then the build, then the summary and the review. Each
-Unit gets its own approval and its own gate. Application code never goes under `aidlc/`.
+Unit gets its own approval and its own gate. When the scope's `plan_approval` is `off`, the separate plan question is skipped and
+the plan is shown at the Unit's gate instead. Application code never goes under `aidlc/`.
 
 ## When it runs
 
@@ -139,16 +140,19 @@ Never invent the content of a missing input. Scope the work from what exists.
    `## Test Setup` (framework and configuration), `## Run Command` (the exact command for this Unit's tests),
    `## Coverage Targets` and `## Test Data` (mocking and data guidance). The run command is scoped to this
    Unit: exact test file paths or an exact unit filter, runnable from the workspace root as written. A bare
-   project-wide command is not acceptable. Test count by depth: Minimal, about 5 to 15 tests for the Unit
+   project-wide command is not acceptable. Test count by `testStrategy` when the scope sets it, otherwise by depth: Minimal, about 5 to 15 tests for the Unit
    (one per requirement, plus a happy-path floor per component); Standard, 5 to 8 per component; Comprehensive,
    10 to 15 per component. A bugfix or security-patch keeps its targeted regression test at the narrowest level
    that reproduces the defect, whatever the depth.
 
-   Built side by side, this Unit has its own copy of the project with only the Units it depends on. Plan code
-   and tests that pass in that copy. A coverage floor set for the whole project is measured by Build and Test
-   on the full suite. Name it under `## Coverage Targets`, and never lower it to make this Unit's run pass.
+   Units are built one at a time, in the shared workspace, in dependency order (`references/protocol/parallel-units.md`).
+   This Unit's code and tests must pass once the Units it depends on are `[x]` or `[S]`. A coverage floor set for the whole
+   project is measured by Build and Test on the full suite. Name it under `## Coverage Targets`, and never lower it to make
+   this Unit's run pass.
 
-3. Plan approval, which is part two's gate. Write `## Question 1: Plan approval` in
+3. Plan approval, which is part two's gate. When the scope's `plan_approval` key is `off`, skip this question: the plan is still
+   written, and it is shown at this Unit's gate in Step 11. Say one line naming the plan's path, then go on to Step 4.
+   Otherwise, write `## Question 1: Plan approval` in
    `construction/<unit>/code-generation-questions.md`, quoting the plan's Summary lines and the two file paths,
    with the options `A) Approve plan (Recommended)`, `B) Revise plan` and `X) Other (please specify)`, and a blank
    `[Answer]:`. End your turn and wait. When the person replies, record their words verbatim at the start of your
@@ -158,7 +162,7 @@ Never invent the content of a missing input. Scope the work from what exists.
    `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=code-generation unit=<unit> question_kind=plan-approval decision=<approve|revise>`.
    On `revise`, change the plan and the test instructions as the person asked, repeat this step, and do not generate.
    On `approve`, continue. A later plan question appends a new `## Question N`; never rewrite an earlier one. A question about the plan gets this question, so the person sees the plan before anything is built.
-   Application code is never written before `approve`. A change to the approved plan after approval goes back to this
+   Application code is never written before `approve`, except when `plan_approval` is `off` (the skip above). A change to the approved plan after approval goes back to this
    question, with the change written into the plan as its own step first.
 
 4. Generate the code, which is part two. Delegate this to a developer subagent when the host offers one. Give it
@@ -219,7 +223,7 @@ Never invent the content of a missing input. Scope the work from what exists.
    mark to `[R]`. Only request the review once the Step 6 and Step 7 files exist. Run the review as a separate pass with
    `references/agents/architecture-reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_VERDICT stage=code-generation unit=<unit> verdict=READY` or `verdict=NOT-READY`.
-   The review is advisory. Stop after `reviewer_max_iterations: 2` revisions.
+   The review is adversarial (no `review_class` set). Stop after `reviewer_max_iterations: 2` revisions.
 
 10. Learnings: follow `references/protocol/learnings.md` before the gate.
 
@@ -229,7 +233,7 @@ Never invent the content of a missing input. Scope the work from what exists.
     recorded it). Never record a HUMAN_TURN you did not receive. On approval, record `GATE_APPROVED stage=code-generation unit=<unit>`,
     set the mark to `[x]`, and record `STAGE_COMPLETED stage=code-generation unit=<unit>`. On a request for changes, record
     `GATE_REJECTED stage=code-generation unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`. After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] code-generation` in `## Stage Progress` (or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage=code-generation`.
-    A change requested after approval reopens Step 2 for the changed part, and the plan question of Step 3 comes back first.
+    A change requested after approval reopens Step 2 for the changed part, and the plan question of Step 3 comes back first (unless `plan_approval` is `off`, when the changed plan is shown at this gate).
 
 ## Artifacts
 

@@ -172,7 +172,7 @@ NFR requirements and, on brownfield, the code knowledge base. Never invent the c
    to `[R]`. Run the review as a separate pass that reads the design artifacts, the NFR requirements, the
    traceability file and `references/agents/architecture-reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_VERDICT stage=nfr-design unit=<unit> verdict=READY` or
-   `verdict=NOT-READY`. The review is advisory. Stop after `reviewer_max_iterations: 2` revisions.
+   `verdict=NOT-READY`. The review is adversarial (no `review_class` set). Stop after `reviewer_max_iterations: 2` revisions.
 
 9. Learnings: follow `references/protocol/learnings.md` before the gate.
 

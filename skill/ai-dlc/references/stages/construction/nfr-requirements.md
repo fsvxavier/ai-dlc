@@ -176,7 +176,7 @@ the requirements and the code knowledge base. Never invent the content of a miss
    the Unit's mark to `[R]`. Run the review as a separate pass that reads the NFR artifacts, the
    traceability file and `references/agents/architecture-reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_VERDICT stage=nfr-requirements unit=<unit> verdict=READY`
-   or `verdict=NOT-READY`. The review is advisory. Stop after `reviewer_max_iterations: 2` revisions.
+   or `verdict=NOT-READY`. The review is adversarial (no `review_class` set). Stop after `reviewer_max_iterations: 2` revisions.
 
 10. Learnings: follow `references/protocol/learnings.md` before the gate.
 

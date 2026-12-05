@@ -2,10 +2,14 @@
   "version": 1,
   "hooks": {
     "beforeSubmitPrompt": [
-      {"command": "python3 {{SKILL_DIR}}/scripts/hook_human_turn.py"}
+      {
+        "command": "python3 -c \"import os,runpy,sys\np='{{SKILL_DIR}}/scripts/hook_human_turn.py'\nsys.argv=[p]\ntry:\n    if os.path.isfile(p):\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept BaseException:\n    pass\""
+      }
     ],
     "stop": [
-      {"command": "python3 {{SKILL_DIR}}/scripts/hook_guard.py stop"}
+      {
+        "command": "python3 -c \"import os,runpy,sys\np='{{SKILL_DIR}}/scripts/hook_guard.py'\nsys.argv=[p,'stop']\ntry:\n    if os.path.isfile(p):\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept BaseException:\n    pass\""
+      }
     ]
   }
 }

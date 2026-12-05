@@ -22,21 +22,28 @@ def _payload() -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _root(payload: dict) -> Path:
+    env = os.environ.get("CLAUDE_PROJECT_DIR")
+    if env:
+        return Path(env)
+    value = payload.get("cwd")
+    return Path(value) if isinstance(value, str) and value else Path(os.getcwd())
+
+
 def main() -> int:
-    payload = _payload()
-    prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or not prompt.strip():
-        return 0
-    cwd_value = payload.get("cwd")
-    cwd = Path(cwd_value) if isinstance(cwd_value, str) and cwd_value else Path(os.getcwd())
     try:
+        payload = _payload()
+        prompt = payload.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            return 0
+        cwd = _root(payload)
         import aidlc  # same folder as this script
 
         intent = aidlc.resolve_intent(cwd)
         reply = intent / "last-reply.md"
         reply.write_bytes(prompt.encode("utf-8"))
         aidlc.main(["human-turn", "--root", str(cwd), "--verbatim-file", str(reply)])
-    except Exception:  # a hook must never fail the tool
+    except BaseException:  # a hook must never fail the tool: SystemExit from aidlc included
         return 0
     return 0
 

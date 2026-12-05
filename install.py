@@ -215,22 +215,50 @@ def plan_block(path: Path, display: str, inner: str) -> Unit:
     return Unit("update", display, {path: after.encode("utf-8")}, [])
 
 
-def _is_ours(entry: object) -> bool:
-    text = json.dumps(entry, sort_keys=True)
-    return any(marker in text for marker in HOOK_MARKERS)
+def _hook_commands(item: object) -> List[str]:
+    """Command strings of one hook item: `command` (Claude, Codex, Cursor), `bash` (Copilot), action.command (Kiro)."""
+    if not isinstance(item, dict):
+        return []
+    found = [item[key] for key in ("command", "bash") if isinstance(item.get(key), str)]
+    action = item.get("action")
+    if isinstance(action, dict) and isinstance(action.get("command"), str):
+        found.append(action["command"])
+    return found
+
+
+def _is_ours_item(item: object) -> bool:
+    return any(marker in command for command in _hook_commands(item) for marker in HOOK_MARKERS)
+
+
+def _split_ours(entry: object) -> Tuple[bool, Optional[object]]:
+    """Return (found one of our items, the entry without them or None when nothing is left).
+
+    A matcher group ({"matcher": ..., "hooks": [...]}) keeps the user's own items in place.
+    """
+    inner = entry.get("hooks") if isinstance(entry, dict) else None
+    if isinstance(inner, list):
+        kept = [item for item in inner if not _is_ours_item(item)]
+        if len(kept) == len(inner):
+            return False, entry
+        if not kept:
+            return True, None
+        return True, {**entry, "hooks": kept}
+    if _is_ours_item(entry):
+        return True, None
+    return False, entry
 
 
 def _merge_entries(current: list, ours: list) -> list:
-    """Replace our entries in place (at the first one's position), drop stale copies, keep the rest."""
+    """Put our entries at the first one's position, drop stale copies, keep every other item."""
     merged: list = []
     placed = False
     for entry in current:
-        if _is_ours(entry):
-            if not placed:
-                merged.extend(ours)
-                placed = True
-        else:
-            merged.append(entry)
+        found, kept = _split_ours(entry)
+        if found and not placed:
+            merged.extend(ours)
+            placed = True
+        if kept is not None:
+            merged.append(kept)
     if not placed:
         merged.extend(ours)
     return merged

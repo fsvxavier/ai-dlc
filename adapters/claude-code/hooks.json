@@ -1,13 +1,35 @@
 {
   "hooks": {
     "UserPromptSubmit": [
-      {"hooks": [{"type": "command", "command": "python3 {{SKILL_DIR}}/scripts/hook_human_turn.py"}]}
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,sys\np=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or '.','{{SKILL_DIR}}/scripts/hook_human_turn.py')\nsys.argv=[p]\ntry:\n    if os.path.isfile(p):\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept BaseException:\n    pass\""
+          }
+        ]
+      }
     ],
     "PreToolUse": [
-      {"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "python3 {{SKILL_DIR}}/scripts/hook_guard.py pre-write"}]}
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,sys\np=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or '.','{{SKILL_DIR}}/scripts/hook_guard.py')\nsys.argv=[p,'pre-write']\ntry:\n    if os.path.isfile(p):\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept BaseException:\n    pass\""
+          }
+        ]
+      }
     ],
     "Stop": [
-      {"hooks": [{"type": "command", "command": "python3 {{SKILL_DIR}}/scripts/hook_guard.py stop"}]}
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,sys\np=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or '.','{{SKILL_DIR}}/scripts/hook_guard.py')\nsys.argv=[p,'stop']\ntry:\n    if os.path.isfile(p):\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept BaseException:\n    pass\""
+          }
+        ]
+      }
     ]
   }
 }

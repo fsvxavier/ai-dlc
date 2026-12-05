@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -97,13 +98,36 @@ def tree_files(root: Path) -> Dict[str, bytes]:
     return found
 
 
-def run_script(script: Path, args: List[str], payload=None, raw: Optional[str] = None):
+def _clean_env(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if key != "CLAUDE_PROJECT_DIR"}
+    env.update(extra or {})
+    return env
+
+
+def run_script(script: Path, args: List[str], payload=None, raw: Optional[str] = None,
+               env: Optional[Dict[str, str]] = None):
     stdin = raw if raw is not None else json.dumps(payload if payload is not None else {})
     return subprocess.run(
         [sys.executable, str(script), *args],
         input=stdin.encode("utf-8"),
         capture_output=True,
+        env=_clean_env(env),
     )
+
+
+def hook_commands(node) -> List[str]:
+    """Every command string in a hook file: `command` (Claude, Codex, Cursor, Kiro), `bash` (Copilot)."""
+    found: List[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("command", "bash") and isinstance(value, str):
+                found.append(value)
+            else:
+                found.extend(hook_commands(value))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(hook_commands(item))
+    return found
 
 
 class TempMixin:
@@ -360,7 +384,8 @@ class HookFiles(TempMixin, unittest.TestCase):
         stop_commands = [h["command"] for entry in merged["hooks"]["Stop"] for h in entry["hooks"]]
         self.assertEqual(stop_commands[0], "echo other")
         self.assertEqual(len(stop_commands), 2)
-        self.assertIn("hook_guard.py stop", stop_commands[1])
+        self.assertIn("hook_guard.py", stop_commands[1])
+        self.assertIn("'stop'", stop_commands[1])
 
     def test_claude_settings_merge_is_idempotent(self):
         path = self.target / ".claude/settings.json"
@@ -443,13 +468,33 @@ class UsageErrors(unittest.TestCase):
 
 
 class HookHelpers(TempMixin, unittest.TestCase):
-    def _init_intent(self):
+    def _init_intent(self, scope: str = "feature"):
         result = subprocess.run(
-            [sys.executable, str(AIDLC), "init", "--label", "Login", "--scope", "feature", "--root", str(self.target)],
+            [sys.executable, str(AIDLC), "init", "--label", "Login", "--scope", scope, "--root", str(self.target)],
             capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return self.target / "aidlc" / "spaces" / "default" / "intents"
+
+    def _audit(self, *args: str) -> None:
+        result = subprocess.run(
+            [sys.executable, str(AIDLC), "audit", *args, "--root", str(self.target)], capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def _guard_write(self, file_path: str = "src/app.py", payload_cwd: Optional[Path] = None,
+                     env: Optional[Dict[str, str]] = None):
+        payload = {"cwd": str(payload_cwd or self.target), "tool_name": "Write",
+                   "tool_input": {"file_path": file_path}}
+        return run_script(HOOK_GUARD, ["pre-write"], payload, env=env)
+
+    def _assert_denied(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decision = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def _assert_allowed(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, b"")
 
     def _intent_dir(self) -> Path:
         return next((self.target / "aidlc/spaces/default/intents").iterdir())
@@ -509,15 +554,67 @@ class HookHelpers(TempMixin, unittest.TestCase):
 
     def test_pre_write_allows_outside_aidlc_after_plan_approval(self):
         self._init_intent()
-        approve = subprocess.run(
-            [sys.executable, str(AIDLC), "audit", "GATE_APPROVED", "stage=code-generation", "--root", str(self.target)],
-            capture_output=True,
-        )
-        self.assertEqual(approve.returncode, 0, approve.stderr)
-        payload = {"cwd": str(self.target), "tool_name": "Write", "tool_input": {"file_path": "src/app.py"}}
-        result = run_script(HOOK_GUARD, ["pre-write"], payload)
+        self._audit("DECISION_RECORDED", "stage=code-generation", "unit=unit-001",
+                    "question_kind=plan-approval", "decision=approve")
+        self._assert_allowed(self._guard_write())
+
+    def test_pre_write_plan_revise_keeps_denying(self):
+        self._init_intent()
+        self._audit("DECISION_RECORDED", "stage=code-generation", "unit=unit-001",
+                    "question_kind=plan-approval", "decision=revise")
+        self._assert_denied(self._guard_write())
+
+    def test_pre_write_allows_after_code_generation_gate_approved(self):
+        self._init_intent()
+        self._audit("GATE_APPROVED", "stage=code-generation", "unit=unit-001")
+        self._assert_allowed(self._guard_write())
+
+    def test_pre_write_denies_when_code_generation_only_started(self):
+        self._init_intent()
+        self._audit("STAGE_STARTED", "stage=code-generation")
+        self._assert_denied(self._guard_write())
+
+    def test_plan_approval_off_allows_after_code_generation_starts(self):
+        self._init_intent(scope="express")
+        self._assert_denied(self._guard_write())
+        self._audit("STAGE_STARTED", "stage=code-generation")
+        self._assert_allowed(self._guard_write())
+
+    def test_lean_allows_after_requirements_gate_approved(self):
+        self._init_intent(scope="lean")
+        self._assert_denied(self._guard_write())
+        self._audit("GATE_APPROVED", "stage=requirements-analysis")
+        self._assert_allowed(self._guard_write())
+
+    def test_requirements_gate_does_not_unlock_a_non_lean_scope(self):
+        self._init_intent(scope="feature")
+        self._audit("GATE_APPROVED", "stage=requirements-analysis")
+        self._assert_denied(self._guard_write())
+
+    def test_pre_write_resolves_relative_paths_against_project_root(self):
+        self._init_intent()
+        elsewhere = self.base / "elsewhere"
+        elsewhere.mkdir()
+        self._assert_denied(self._guard_write("src/app.py", payload_cwd=elsewhere,
+                                              env={"CLAUDE_PROJECT_DIR": str(self.target)}))
+
+    def test_claude_project_dir_wins_over_payload_cwd(self):
+        self._init_intent()
+        elsewhere = self.base / "elsewhere"
+        elsewhere.mkdir()
+        self._assert_denied(self._guard_write("/nonexistent-root/src/app.py", payload_cwd=elsewhere,
+                                              env={"CLAUDE_PROJECT_DIR": str(self.target)}))
+        self.assertFalse((elsewhere / "aidlc").exists())
+
+    def test_stop_reminder_is_a_system_message_in_json(self):
+        intent = next(self._init_intent().iterdir())
+        (intent / "aidlc-state.md").write_text("# state without a scope\n", encoding="utf-8")
+        result = run_script(HOOK_GUARD, ["stop"], {"cwd": str(self.target)})
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, b"")
+        self.assertTrue(result.stdout, "expected a reminder for the broken state")
+        message = json.loads(result.stdout.decode("utf-8"))
+        self.assertIsInstance(message.get("systemMessage"), str)
+        self.assertNotIn("decision", message)
 
     def test_pre_write_allows_without_intent(self):
         payload = {"cwd": str(self.target), "tool_name": "Write", "tool_input": {"file_path": "src/app.py"}}
@@ -528,6 +625,106 @@ class HookHelpers(TempMixin, unittest.TestCase):
     def test_pre_write_bad_payload_exits_0(self):
         self.assertEqual(run_script(HOOK_GUARD, ["pre-write"], raw="{").returncode, 0)
         self.assertEqual(run_script(HOOK_GUARD, ["unknown"], {}).returncode, 0)
+
+
+class FailOpenHooks(TempMixin, unittest.TestCase):
+    def _installed_hooks(self) -> Dict[str, dict]:
+        code, _, err = run_install(["--tools", "all", "--target", str(self.target), "--with-hooks"])
+        self.assertEqual(code, 0, err)
+        loaded = {}
+        for name, tool in install.TOOLS.items():
+            if tool.hooks:
+                loaded[name] = json.loads((self.target / tool.hooks).read_text(encoding="utf-8"))
+        return loaded
+
+    def _run_command(self, command: str, payload: dict):
+        return subprocess.run(
+            command, shell=True, cwd=str(self.target), input=json.dumps(payload).encode("utf-8"),
+            capture_output=True, env=_clean_env({"CLAUDE_PROJECT_DIR": str(self.target)}))
+
+    def test_every_installed_hook_command_exits_0_after_the_skill_is_deleted(self):
+        hooks = self._installed_hooks()
+        for name, tool in install.TOOLS.items():
+            shutil.rmtree(self.target / tool.skill_dir, ignore_errors=True)
+        payload = {"cwd": str(self.target), "prompt": "approve", "tool_name": "Edit",
+                   "tool_input": {"file_path": "src/app.py"}}
+        commands = [(name, cmd) for name, doc in hooks.items() for cmd in hook_commands(doc)]
+        self.assertTrue(commands)
+        for name, command in commands:
+            with self.subTest(tool=name, command=command):
+                result = self._run_command(command, payload)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_installed_claude_hooks_run_against_the_installed_skill(self):
+        self._init_intent_for_hooks()
+        hooks = self._installed_hooks()
+        commands = hook_commands(hooks["claude-code"])
+        pre_write = next(c for c in commands if "hook_guard.py" in c and "pre-write" in c)
+        stop = next(c for c in commands if "hook_guard.py" in c and "stop" in c)
+        payload = {"cwd": str(self.target), "tool_name": "Edit", "tool_input": {"file_path": "src/app.py"}}
+        denied = self._run_command(pre_write, payload)
+        self.assertEqual(denied.returncode, 0, denied.stderr)
+        self.assertEqual(json.loads(denied.stdout.decode("utf-8"))["hookSpecificOutput"]["permissionDecision"],
+                         "deny")
+        self.assertEqual(self._run_command(stop, {"cwd": str(self.target)}).returncode, 0)
+
+    def _init_intent_for_hooks(self):
+        result = subprocess.run(
+            [sys.executable, str(AIDLC), "init", "--label", "Login", "--scope", "feature", "--root", str(self.target)],
+            capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def _stub_scripts(self, stub: str) -> Path:
+        """Copy the two helpers next to an aidlc.py stub, so the helpers import the stub."""
+        folder = self.base / "stub" / "scripts"
+        folder.mkdir(parents=True)
+        for name in ("hook_human_turn.py", "hook_guard.py"):
+            shutil.copy(SKILL_SRC / "scripts" / name, folder / name)
+        (folder / "aidlc.py").write_text(stub, encoding="utf-8")
+        return folder
+
+    STUB = """
+from pathlib import Path
+
+def resolve_intent(root):
+    intent = Path(root) / "intent"
+    intent.mkdir(parents=True, exist_ok=True)
+    return intent
+
+def read_state(path):
+    raise SystemExit(2)
+
+def main(argv):
+    raise SystemExit(2)
+"""
+
+    def test_system_exit_inside_aidlc_main_exits_0(self):
+        folder = self._stub_scripts(self.STUB)
+        payload = {"cwd": str(self.target), "prompt": "yes"}
+        result = run_script(folder / "hook_human_turn.py", [], payload)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_system_exit_in_stop_and_pre_write_exits_0(self):
+        folder = self._stub_scripts(self.STUB)
+        payload = {"cwd": str(self.target), "tool_name": "Edit", "tool_input": {"file_path": "src/app.py"}}
+        self.assertEqual(run_script(folder / "hook_guard.py", ["stop"], {"cwd": str(self.target)}).returncode, 0)
+        self.assertEqual(run_script(folder / "hook_guard.py", ["pre-write"], payload).returncode, 0)
+
+
+class MergeKeepsUserCommands(TempMixin, unittest.TestCase):
+    def test_user_command_in_our_matcher_group_survives_the_merge(self):
+        path = self.target / ".claude/settings.json"
+        path.parent.mkdir(parents=True)
+        mixed = {"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": "echo mine"},
+            {"type": "command", "command": "python3 .claude/skills/ai-dlc/scripts/hook_guard.py stop"},
+        ]}]}}
+        path.write_text(json.dumps(mixed), encoding="utf-8")
+        code, _, err = run_install(["--tools", "claude-code", "--target", str(self.target), "--with-hooks"])
+        self.assertEqual(code, 0, err)
+        commands = hook_commands(json.loads(path.read_text(encoding="utf-8"))["hooks"]["Stop"])
+        self.assertIn("echo mine", commands)
+        self.assertEqual(sum("hook_guard.py" in c for c in commands), 1)
 
 
 class RepoFiles(unittest.TestCase):

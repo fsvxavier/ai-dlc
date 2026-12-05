@@ -1,5 +1,7 @@
 # AI-DLC usage guide
 
+**English** | [Português (Brasil)](usage-guide.pt-BR.md) | [Español (España)](usage-guide.es-ES.md)
+
 This guide walks through one feature from start to finish, then covers the choices and the recovery paths you will meet.
 For what the skill is and how to install it, see the [README](../README.md).
 

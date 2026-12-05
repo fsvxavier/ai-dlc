@@ -6,7 +6,10 @@ Exit codes: 0 ok, 1 check failed or state error, 2 usage error.
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import hashlib
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -903,6 +906,275 @@ def parse_answers(questions_md: Path) -> Dict[str, Optional[str]]:
 
 
 # --------------------------------------------------------------------------
+# Assessment Risk Score (ARS)
+# --------------------------------------------------------------------------
+
+ARS_WEIGHTS = (0.20, 0.30, 0.25, 0.15, 0.10)
+ARS_FACTOR_NAMES = ("iae", "csu", "ve", "r", "ua")
+ARS_BANDS: Tuple[Tuple[int, str], ...] = (
+    (20, "near-direct"), (40, "focused"), (60, "standard"), (80, "comprehensive"), (100, "full-ceremony"),
+)
+
+
+def ars(iae: float, csu: float, ve: float, r: float, ua: float) -> Tuple[int, str]:
+    """Return (score, band) for five factors in [0, 1]; ValueError for anything else."""
+    values = [float(value) for value in (iae, csu, ve, r, ua)]
+    for name, value in zip(ARS_FACTOR_NAMES, values):
+        if not 0.0 <= value <= 1.0:
+            raise ValueError(f"ARS factor {name} must be in [0, 1], got {value:g}")
+    iae, csu, ve, r, ua = values
+    score = round(100 * (0.20 * iae + 0.30 * csu + 0.25 * ve + 0.15 * r + 0.10 * ua))
+    for limit, label in ARS_BANDS:
+        if score <= limit:
+            return score, label
+    return score, ARS_BANDS[-1][1]
+
+
+# --------------------------------------------------------------------------
+# Code knowledge base: snapshot and diff of a repository
+# --------------------------------------------------------------------------
+
+CODEKB_SKIP_DIRS = frozenset({".git", "aidlc", ".superpowers", "node_modules", "__pycache__"})
+_HASH_CHUNK = 1 << 16
+
+
+def _gitignore_patterns(repo: Path) -> List[str]:
+    """Simple .gitignore lines only: names, `dir/`, `*.ext`, anchored paths. Negations are ignored."""
+    path = repo / ".gitignore"
+    if not path.is_file():
+        return []
+    patterns = []
+    for line in _read_text(path).replace("\r\n", "\n").split("\n"):
+        pattern = line.strip()
+        if pattern and not pattern.startswith(("#", "!")):
+            patterns.append(pattern)
+    return patterns
+
+
+def _excluded(rel: str, is_dir: bool, patterns: List[str]) -> bool:
+    name = rel.rsplit("/", 1)[-1]
+    if is_dir and name in CODEKB_SKIP_DIRS:
+        return True
+    for pattern in patterns:
+        dir_only = pattern.endswith("/")
+        if dir_only and not is_dir:
+            continue
+        body = pattern.strip("/")
+        anchored = pattern.startswith("/") or "/" in body
+        if fnmatch.fnmatchcase(rel if anchored else name, body):
+            return True
+    return False
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(_HASH_CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def codekb_snapshot(repo: Path) -> Dict[str, str]:
+    """Map each file's relative POSIX path to its sha256, keys sorted."""
+    repo = Path(repo)
+    if not repo.is_dir():
+        raise AidlcError(f"repo is not a directory: {repo}")
+    patterns = _gitignore_patterns(repo)
+    snapshot: Dict[str, str] = {}
+    for dirpath, dirnames, filenames in os.walk(repo):
+        here = Path(dirpath)
+        dirnames[:] = [
+            name for name in dirnames
+            if not _excluded((here / name).relative_to(repo).as_posix(), True, patterns)
+        ]
+        for name in filenames:
+            path = here / name
+            rel = path.relative_to(repo).as_posix()
+            if path.is_file() and not _excluded(rel, False, patterns):
+                snapshot[rel] = _sha256(path)
+    return dict(sorted(snapshot.items()))
+
+
+def _load_snapshot(path: Path) -> Dict[str, str]:
+    try:
+        data = json.loads(_read_text(path))
+    except ValueError as exc:
+        raise AidlcError(f"{path}: not a codekb snapshot ({exc})") from exc
+    if not isinstance(data, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in data.items()
+    ):
+        raise AidlcError(f"{path}: snapshot must be an object of path to sha256 strings")
+    return data
+
+
+def codekb_diff(repo: Path, snapshot_json: Path) -> Dict[str, List[str]]:
+    """Compare the repository now with a saved snapshot: added, removed and changed paths."""
+    previous = _load_snapshot(Path(snapshot_json))
+    current = codekb_snapshot(Path(repo))
+    return {
+        "added": sorted(set(current) - set(previous)),
+        "removed": sorted(set(previous) - set(current)),
+        "changed": sorted(
+            path for path in set(current) & set(previous) if current[path] != previous[path]
+        ),
+    }
+
+
+# --------------------------------------------------------------------------
+# Stage table (references/stage-table.md is generated from the stage files)
+# --------------------------------------------------------------------------
+
+TABLE_COLUMNS = ("#", "slug", "phase", "exec", "lead", "reviewer", "for_each")
+
+
+def _table_row(cells: List[str]) -> str:
+    return "|" + "|".join(f" {cell} " if cell else " " for cell in cells) + "|"
+
+
+def render_stage_table(stages: List[Stage], scope_names: List[str]) -> str:
+    """Markdown table in stage order. Scope cells: E when the stage belongs to the scope, · otherwise."""
+    ordered = _ordered(stages)
+    header = [*TABLE_COLUMNS, *scope_names]
+    lines = [_table_row(header), "|" + "|".join(["---"] * len(header)) + "|"]
+    for stage in ordered:
+        cells = [
+            f"{stage.order[0]}.{stage.order[1]}", stage.slug, stage.phase or "", stage.execution or "",
+            stage.lead_agent or "", stage.reviewer or "", stage.for_each or "",
+        ]
+        cells += ["E" if scope in stage.scopes else "·" for scope in scope_names]
+        lines.append(_table_row(cells))
+    counts = [str(sum(1 for stage in ordered if scope in stage.scopes)) for scope in scope_names]
+    lines.append(_table_row(["", "**count**", "", "", "", "", "", *counts]))
+    return "\n".join(lines) + "\n"
+
+
+def _scope_names(skill_dir: Path, stages: List[Stage]) -> List[str]:
+    scopes_dir = Path(skill_dir) / "references" / "scopes"
+    if scopes_dir.is_dir():
+        return sorted(path.stem for path in scopes_dir.glob("*.md"))
+    return sorted({scope for stage in stages for scope in stage.scopes})
+
+
+# --------------------------------------------------------------------------
+# Doctor: toolchain and skill health (missing toolchain is a warning, never an error)
+# --------------------------------------------------------------------------
+
+REQUIRED_SKILL_PATHS = ("SKILL.md", "scripts/aidlc.py", "references/stages")
+TOOLCHAIN_CATEGORIES = ("lint", "test", "build")
+_TOOLCHAIN_FILES: Dict[str, Tuple[str, ...]] = {
+    "lint": (
+        ".ruff.toml", "ruff.toml", ".flake8", ".pylintrc", ".golangci.yml", ".golangci.yaml",
+        ".rubocop.yml", ".eslintrc", ".eslintrc.json", ".eslintrc.js", "eslint.config.js", "eslint.config.mjs",
+    ),
+    "test": (
+        "pytest.ini", "tox.ini", "jest.config.js", "jest.config.ts", "vitest.config.js", "vitest.config.ts",
+        "go.mod", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts",
+    ),
+    "build": (
+        "setup.py", "go.mod", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts",
+    ),
+}
+_MAKE_TARGET = re.compile(r"^(lint|test|build)\s*:(?!=)", re.MULTILINE)
+_PYTEST_TABLE = "[tool.pytest"
+_PYPROJECT_LINT_TABLES = ("[tool.ruff", "[tool.pylint", "[tool.flake8")
+
+
+def _safe_text(path: Path) -> str:
+    """File text for detection; a missing or unreadable file counts as empty."""
+    try:
+        return _read_text(path)
+    except (AidlcError, OSError):
+        return ""
+
+
+def _package_scripts(root: Path) -> Dict[str, object]:
+    try:
+        data = json.loads(_safe_text(root / "package.json"))
+    except ValueError:
+        return {}
+    scripts = data.get("scripts") if isinstance(data, dict) else None
+    return scripts if isinstance(scripts, dict) else {}
+
+
+def _toolchain_sources(root: Path) -> Dict[str, List[str]]:
+    found: Dict[str, List[str]] = {category: [] for category in TOOLCHAIN_CATEGORIES}
+    for category, names in _TOOLCHAIN_FILES.items():
+        found[category].extend(name for name in names if (root / name).is_file())
+    scripts = _package_scripts(root)
+    for category in TOOLCHAIN_CATEGORIES:
+        if category in scripts:
+            found[category].append(f"package.json script {category}")
+    for makefile in ("Makefile", "makefile", "GNUmakefile"):
+        if (root / makefile).is_file():
+            for target in set(_MAKE_TARGET.findall(_safe_text(root / makefile))):
+                found[target].append(f"{makefile} target {target}")
+            break
+    if (root / "pyproject.toml").is_file():
+        found["build"].append("pyproject.toml")
+        text = _safe_text(root / "pyproject.toml")
+        if _PYTEST_TABLE in text:
+            found["test"].append("pyproject.toml [tool.pytest]")
+        if any(table in text for table in _PYPROJECT_LINT_TABLES):
+            found["lint"].append("pyproject.toml lint tool")
+    return found
+
+
+def _doctor_python() -> List[str]:
+    version = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    if sys.version_info < (3, 9):
+        return [f"WARN python {version}: the script needs Python 3.9 or newer"]
+    return [f"OK python {version}"]
+
+
+def _doctor_skill(skill_dir: Path) -> List[str]:
+    lines = []
+    for rel in REQUIRED_SKILL_PATHS:
+        path = skill_dir / rel
+        present = path.is_dir() if rel == "references/stages" else path.is_file()
+        lines.append(f"OK skill file: {rel}" if present else f"ERROR missing skill file: {path}")
+    if (skill_dir / "references" / "stages").is_dir():
+        try:
+            stages = load_stages(skill_dir)
+        except AidlcError as exc:
+            lines.append(f"WARN stage files do not parse: {exc}")
+        else:
+            lines.append(f"OK stages: {len(stages)}" if stages else "WARN no stage files found")
+    return lines
+
+
+def _doctor_intent(root: Path) -> List[str]:
+    if not (root / "aidlc").exists():
+        return ["OK no aidlc/ tree yet (run init to create an intent)"]
+    try:
+        intent = resolve_intent(root)
+    except (AidlcError, OSError, ValueError) as exc:
+        return [f"WARN broken cursor: {exc}"]
+    return [f"OK active intent: {intent}"]
+
+
+def _doctor_toolchain(root: Path) -> List[str]:
+    found = _toolchain_sources(root)
+    lines = []
+    for category in TOOLCHAIN_CATEGORIES:
+        sources = sorted(set(found[category]))
+        if sources:
+            lines.append(f"OK {category}: {', '.join(sources)}")
+        else:
+            lines.append(f"WARN {category}: not available (no {category} script, target or config detected)")
+    return lines
+
+
+def doctor(root: Path, skill_dir: Path) -> List[str]:
+    """Health lines (OK, WARN or ERROR). Only missing skill files and a missing root are errors."""
+    root, skill_dir = Path(root), Path(skill_dir)
+    if not root.is_dir():
+        return [f"ERROR root is not a directory: {root}"]
+    return [
+        *_doctor_python(), *_doctor_skill(skill_dir), *_doctor_intent(root), *_doctor_toolchain(root),
+    ]
+
+
+# --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
 
@@ -1017,10 +1289,56 @@ def cmd_answers(args: argparse.Namespace) -> int:
     return 1 if empty else 0
 
 
-def _add_project_flags(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--root", default=".")
+def cmd_ars(args: argparse.Namespace) -> int:
+    score, band = ars(args.iae, args.csu, args.ve, args.r, args.ua)
+    print(f"{score} {band}")
+    return 0
+
+
+def cmd_codekb(args: argparse.Namespace) -> int:
+    if args.codekb_action == "snapshot":
+        snapshot = codekb_snapshot(Path(args.repo))
+        _write(Path(args.out), json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
+        return 0
+    changes = codekb_diff(Path(args.repo), Path(args.snapshot))
+    for key in ("added", "removed", "changed"):
+        print(f"{key}: {', '.join(changes[key]) or 'none'}")
+    return 0
+
+
+def cmd_table(args: argparse.Namespace) -> int:
+    skill_dir = Path(args.skill_dir)
+    stages = load_stages(skill_dir)
+    text = render_stage_table(stages, _scope_names(skill_dir, stages))
+    if not args.check:
+        sys.stdout.write(text)
+        return 0
+    target = skill_dir / "references" / "stage-table.md"
+    if not target.is_file():
+        print(f"stage table is missing: {target}")
+        return 1
+    if _read_text(target).replace("\r\n", "\n") != text:
+        print(f"stage table is out of date: {target} (regenerate it from the `table` output)")
+        return 1
+    print("ok")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    lines = doctor(Path(args.root), Path(args.skill_dir))
+    for line in lines:
+        print(line)
+    return 1 if any(line.startswith("ERROR") for line in lines) else 0
+
+
+def _add_skill_dir(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--skill-dir", default=str(DEFAULT_SKILL_DIR), metavar="DIR",
                         help="skill folder holding references/stages (default: this script's skill)")
+
+
+def _add_project_flags(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--root", default=".")
+    _add_skill_dir(parser)
 
 
 def _add_verbatim_flags(parser: argparse.ArgumentParser) -> None:
@@ -1095,6 +1413,31 @@ def build_parser() -> argparse.ArgumentParser:
     answers = sub.add_parser("answers", help="print each question's answer (exit 1 if any is empty)")
     answers.add_argument("file")
     answers.set_defaults(func=cmd_answers)
+
+    score = sub.add_parser("ars", help="print the Assessment Risk Score and band (exit 2 on a factor outside [0, 1])")
+    for factor in ARS_FACTOR_NAMES:
+        score.add_argument(f"--{factor}", type=float, required=True, metavar="0-1")
+    score.set_defaults(func=cmd_ars)
+
+    codekb = sub.add_parser("codekb", help="snapshot a repository or diff it against a snapshot")
+    codekb_sub = codekb.add_subparsers(dest="codekb_action", required=True, metavar="ACTION")
+    snap = codekb_sub.add_parser("snapshot", help="write {path: sha256} JSON for the repository")
+    snap.add_argument("--repo", default=".")
+    snap.add_argument("--out", required=True, metavar="FILE")
+    snap.set_defaults(func=cmd_codekb)
+    diff = codekb_sub.add_parser("diff", help="print added, removed and changed paths (informational, exit 0)")
+    diff.add_argument("--repo", default=".")
+    diff.add_argument("--snapshot", required=True, metavar="FILE")
+    diff.set_defaults(func=cmd_codekb)
+
+    table = sub.add_parser("table", help="print the stage table (--check compares references/stage-table.md)")
+    _add_skill_dir(table)
+    table.add_argument("--check", action="store_true", help="exit 1 if the committed table differs or is missing")
+    table.set_defaults(func=cmd_table)
+
+    doc = sub.add_parser("doctor", help="print OK, WARN and ERROR health lines (exit 1 only on ERROR)")
+    _add_project_flags(doc)
+    doc.set_defaults(func=cmd_doctor)
     return parser
 
 

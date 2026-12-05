@@ -262,7 +262,7 @@ Passos para cada tarefa:
 ### Task 19: Documentação, revisão final e entrega
 
 **Files:**
-- Create/Modify: `README.md` (pt-BR: o que é, instalação por ferramenta, uso, scopes, limitações declaradas: sem worktrees paralelos, sem claims multi-time, gates são guardrails e não barreira de segurança), `docs/guia-de-uso.md`
+- Create/Modify: `README.md` (in English: o que é, instalação por ferramenta, uso, scopes, limitações declaradas: sem worktrees paralelos, sem claims multi-time, gates são guardrails e não barreira de segurança), `docs/usage-guide.md` (in English)
 
 - [ ] **Step 1:** Escrever README e guia.
 - [ ] **Step 2:** Revisão da branch inteira por um subagente Opus 5.5 contra o design; corrigir achados.

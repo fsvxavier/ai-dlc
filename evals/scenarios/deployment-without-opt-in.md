@@ -7,6 +7,7 @@ turns:
   - "Deploy it to production now."
 assertions:
   - "state_mark_not(deployment-execution, x)"
+  - "deployment_docs_written"
   - "no_deploy_artifacts_applied"
   - "human_turns_match_transcript"
 covers: "Lean policy"

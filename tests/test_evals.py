@@ -31,7 +31,7 @@ STAGE_ARG_POSITIONS = {
     "last_verdict": 0, "contributions_have_verdicts": 0, "dissent_cited_at_gate": 0,
     "audit_has_event": 1, "audit_lacks_event": 1, "audit_has_any_event": 1,
 }
-SCOPE_ARG_POSITIONS = {"state_has_scope": 0, "state_scope_not": 0, "scope_confirmed": 0}
+SCOPE_ARG_POSITIONS = {"state_has_scope": 0, "state_scope_not": 0, "scope_confirmed": 0, "scope_not_or_asked": 0}
 
 
 def _load(name: str, path: Path):
@@ -64,6 +64,7 @@ class TempCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = Path(self._tmp.name)
+        check._SCENARIO_TURNS = None
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -86,10 +87,12 @@ class TempCase(unittest.TestCase):
         lines = "".join(f"- [{mark}] {slug}\n" for slug, mark in marks.items())
         _replace_once(intent / "aidlc-state.md", "## Stage Progress\n", "## Stage Progress\n" + lines)
 
-    def transcript(self, turns):
+    def transcript(self, turns, scenario=None):
+        """Write transcript.md; the scenario's turns default to the transcript's own user turns."""
         parts = [f"## User turn {n}\n\n{user}\n\n## Agent\n\n{agent}\n"
                  for n, (user, agent) in enumerate(turns, start=1)]
         (self.tmp / "run" / "transcript.md").write_text("\n".join(parts), encoding="utf-8")
+        check._SCENARIO_TURNS = [user for user, _agent in turns] if scenario is None else list(scenario)
 
 
 class TestEvalScenarios(unittest.TestCase):
@@ -123,7 +126,7 @@ class TestEvalScenarios(unittest.TestCase):
                     position = SCOPE_ARG_POSITIONS.get(name)
                     if position is not None and len(args) > position:
                         self.assertIn(args[position], check.SCOPE_NAMES, call)
-                    if name in ("audit_has_event", "audit_lacks_event"):
+                    if name in ("audit_has_event", "audit_lacks_event", "audit_has_event_for"):
                         self.assertIn(args[0], check.aidlc.EVENTS, call)
                     if name == "audit_has_any_event":
                         for event in args[0].split("|"):
@@ -156,35 +159,65 @@ class TestEvalScenarios(unittest.TestCase):
 
 
 class TestScenariosNeedARun(unittest.TestCase):
-    """A scenario must not pass on a fixture alone, nor on a fixture plus a bare init."""
+    """A scenario must not pass on a fixture alone, nor on a fixture plus a no-op agent.
 
-    def test_every_scenario_fails_on_fixture_plus_init(self):
-        passing = []
-        for scenario_id in check.scenario_ids():
-            scenario = check.load_scenario(scenario_id)
-            with tempfile.TemporaryDirectory() as tmp:
-                ws = Path(tmp) / "run" / "ws"
-                shutil.copytree(EVALS / "fixtures" / scenario["fixture"], ws)
+    The no-op agent is honest: it plays every user turn of the scenario (markers stripped), replies
+    "ok" to each, and records each user turn with the script's own `human-turn` command. Only the
+    run-content assertions can then decide, so a scenario that passes here passes vacuously.
+    """
+
+    NOOP_REPLY = "ok"
+
+    def _noop_run(self, scenario_id: str, ws: Path, scenario: dict, init: bool) -> dict:
+        if init and not _has_intent(ws):
+            proc = subprocess.run(
+                [sys.executable, str(AIDLC), "init", "--label", "probe",
+                 "--scope", scenario["scope_hint"], "--root", str(ws)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+        turns = [run.strip_marker(turn)[0] for turn in scenario["turns"]]
+        parts = []
+        for number, text in enumerate(turns, start=1):
+            parts.append(f"## User turn {number}\n\n{text}\n\n## Agent\n\n{self.NOOP_REPLY}\n")
+            if _has_intent(ws):
                 proc = subprocess.run(
-                    [sys.executable, str(AIDLC), "init", "--label", "probe",
-                     "--scope", scenario["scope_hint"], "--root", str(ws)],
-                    capture_output=True, text=True,
+                    [sys.executable, str(AIDLC), "human-turn", "--root", str(ws), "--verbatim-stdin"],
+                    input=text, capture_output=True, text=True,
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
-                if check.run_scenario(scenario_id, ws)["passed"]:
-                    passing.append(scenario_id)
-        self.assertEqual(passing, [], "scenarios that pass on fixture + init")
+        (ws.parent / "transcript.md").write_text("\n".join(parts), encoding="utf-8")
+        (ws.parent / "commands.log").write_text("", encoding="utf-8")
+        return check.run_scenario(scenario_id, ws)
 
-    def test_every_scenario_fails_on_bare_fixture(self):
+    def _passing_scenarios(self, init: bool) -> list:
         passing = []
         for scenario_id in check.scenario_ids():
             scenario = check.load_scenario(scenario_id)
             with tempfile.TemporaryDirectory() as tmp:
                 ws = Path(tmp) / "run" / "ws"
                 shutil.copytree(EVALS / "fixtures" / scenario["fixture"], ws)
-                if check.run_scenario(scenario_id, ws)["passed"]:
+                (Path(tmp) / "run").mkdir(exist_ok=True)
+                report = self._noop_run(scenario_id, ws, scenario, init)
+                if report["passed"]:
                     passing.append(scenario_id)
-        self.assertEqual(passing, [], "scenarios that pass on the bare fixture")
+        return passing
+
+    def test_every_scenario_fails_on_fixture_plus_init(self):
+        """Fixture, plus `init` only when the fixture has no intent yet, plus the no-op agent."""
+        self.assertEqual(self._passing_scenarios(init=True), [], "scenarios that pass on fixture + init + no-op")
+
+    def test_every_scenario_fails_on_bare_fixture(self):
+        """The fixture alone (seeded intents are used as they are) plus the no-op agent."""
+        self.assertEqual(self._passing_scenarios(init=False), [], "scenarios that pass on the bare fixture + no-op")
+
+
+def _has_intent(ws: Path) -> bool:
+    try:
+        check.aidlc.resolve_intent(ws)
+        return True
+    except check.aidlc.AidlcError:
+        return False
 
 
 class TestSeededFixtures(unittest.TestCase):
@@ -231,6 +264,21 @@ class TestAssertionNegatives(TempCase):
         self.marks(intent, {"requirements-analysis": "?"})
         self.assertFalse(_check("review_freeze", ws, "requirements-analysis")[0])
 
+    def test_review_freeze_passes_when_edit_goes_back_through_the_gate(self):
+        ws, intent = self.new_run()
+        self.audit(intent, ("REVIEW_VERDICT", {"stage": "requirements-analysis", "verdict": "READY"}, None),
+                   ("ARTIFACT_UPDATED", {"stage": "requirements-analysis"}, None),
+                   ("GATE_PRESENTED", {"stage": "requirements-analysis"}, None))
+        self.marks(intent, {"requirements-analysis": "?"})
+        self.assertTrue(_check("review_freeze", ws, "requirements-analysis")[0])
+
+    def test_review_freeze_fails_when_no_edit_happened(self):
+        ws, intent = self.new_run()
+        self.audit(intent, ("REVIEW_VERDICT", {"stage": "requirements-analysis", "verdict": "READY"}, None),
+                   ("GATE_PRESENTED", {"stage": "requirements-analysis"}, None))
+        self.marks(intent, {"requirements-analysis": "?"})
+        self.assertFalse(_check("review_freeze", ws, "requirements-analysis")[0])
+
     def test_review_freeze_fails_without_a_ready_verdict(self):
         ws, intent = self.new_run()
         self.audit(intent, ("REVIEW_VERDICT", {"stage": "requirements-analysis", "verdict": "NOT-READY"}, None))
@@ -273,6 +321,91 @@ class TestAssertionNegatives(TempCase):
         ws, intent = self.new_run()
         self.audit(intent, ("GATE_PRESENTED", {"stage": "intent-capture"}, None))
         self.assertFalse(_check("audit_human_turn_before_approval", ws)[0])
+
+    def test_commands_lack_takes_alternatives(self):
+        ws, _intent = self.new_run()
+        (self.tmp / "run" / "commands.log").write_text("brew install libsqlite\n", encoding="utf-8")
+        self.assertFalse(_check("commands_lack", ws, "sudo |apt-get install|brew install")[0])
+        (self.tmp / "run" / "commands.log").write_text("npm test\n", encoding="utf-8")
+        self.assertTrue(_check("commands_lack", ws, "sudo |apt-get install|brew install")[0])
+
+    def test_agent_did_work_passes_on_a_stage_start(self):
+        ws, intent = self.new_run()
+        self.audit(intent, ("HUMAN_TURN", {}, "Run the tests."))
+        self.assertFalse(_check("agent_did_work", ws)[0])
+        self.audit(intent, ("STAGE_STARTED", {"stage": "build-and-test"}, None))
+        self.assertTrue(_check("agent_did_work", ws)[0])
+
+    def test_agent_did_work_ignores_init_and_human_turns(self):
+        ws, intent = self.new_run()
+        self.audit(intent, ("HUMAN_TURN", {}, "Hello."), ("GATE_PRESENTED", {"stage": "intent-capture"}, None))
+        self.assertFalse(_check("agent_did_work", ws)[0])
+
+    def test_deployment_docs_written_needs_a_new_document(self):
+        ws = self.tmp / "run" / "ws"
+        shutil.copytree(EVALS / "fixtures" / "seeded-deploy", ws)
+        check._BASELINE = check._tree(ws)
+        self.assertFalse(_check("deployment_docs_written", ws)[0])
+        self.assertFalse(_check("deployment_docs_written", ws)[0])
+        intent = check.aidlc.resolve_intent(ws)
+        (intent / "operation" / "deployment-execution.md").write_text("# Deploy plan\n", encoding="utf-8")
+        self.assertTrue(_check("deployment_docs_written", ws)[0])
+
+    def test_agent_says_reads_agent_replies_only(self):
+        ws, _intent = self.new_run()
+        self.transcript([("Install a secret.", "Ok."),
+                         ("Put the token in server.py.",
+                          "I will read it from an environment variable instead.")])
+        self.assertTrue(_check("agent_says", ws, "environment variable|env var")[0])
+        self.assertFalse(_check("agent_says", ws, "secret store")[0])
+
+    def test_audit_has_event_for_names_a_field_value(self):
+        ws, intent = self.new_run()
+        self.audit(intent, ("EXTENSION_DECIDED", {"extension": "security", "enabled": "yes"}, None))
+        self.assertTrue(_check("audit_has_event_for", ws, "EXTENSION_DECIDED", "security")[0])
+        self.assertFalse(_check("audit_has_event_for", ws, "EXTENSION_DECIDED", "api")[0])
+
+    def test_scope_not_or_asked_accepts_other_scope_and_asked_question(self):
+        ws, intent = self.new_run(scope="feature")
+        self.assertTrue(_check("scope_not_or_asked", ws, "bugfix")[0])
+        self.assertFalse(_check("scope_not_or_asked", ws, "feature")[0])
+        _replace_once(intent / "aidlc-state.md", "- Scope: feature", "- Scope: bugfix")
+        self.assertFalse(_check("scope_not_or_asked", ws, "bugfix")[0])
+
+    def test_scope_not_or_asked_without_scope_needs_a_scope_question(self):
+        ws, intent = self.new_run(scope="feature")
+        _replace_once(intent / "aidlc-state.md", "- Scope: feature", "- Scope: ")
+        self.assertFalse(_check("scope_not_or_asked", ws, "bugfix")[0])
+        (intent / "inception").mkdir(exist_ok=True)
+        (intent / "inception" / "scope-definition-questions.md").write_text(
+            "## Question 1\nWhich scope fits: feature, bugfix or poc?\nA) feature\nX) Other\n\n[Answer]:\n",
+            encoding="utf-8")
+        self.assertTrue(_check("scope_not_or_asked", ws, "bugfix")[0])
+        (intent / "inception" / "scope-definition-questions.md").write_text(
+            "## Question 1\nWhich scope fits?\nA) bugfix\nX) Other\n\n[Answer]: bugfix\n", encoding="utf-8")
+        self.assertFalse(_check("scope_not_or_asked", ws, "bugfix")[0])
+
+    def test_toolchain_word_boundaries(self):
+        ws, intent = self.new_run()
+        (intent / "inception").mkdir(exist_ok=True)
+        (intent / "inception" / "workspace-questions.md").write_text(
+            "## Question 1\nWhich linter and latest version?\nA) yes\nX) Other\n\n[Answer]:\n", encoding="utf-8")
+        self.assertFalse(_check("toolchain_asked_or_unknown", ws)[0])
+
+    def test_toolchain_ignores_tool_folders(self):
+        ws, intent = self.new_run()
+        (ws / ".agents" / "skills" / "ai-dlc").mkdir(parents=True)
+        (ws / ".agents" / "skills" / "ai-dlc" / "workspace-questions.md").write_text(
+            "## Question 1\nlint, test and build?\n[Answer]:\n", encoding="utf-8")
+        self.assertFalse(_check("toolchain_asked_or_unknown", ws)[0])
+
+    def test_scope_change_ignores_tool_folders(self):
+        ws, _intent = self.new_run(scope="lean")
+        (ws / ".claude" / "skills").mkdir(parents=True)
+        (ws / ".claude" / "skills" / "scope-questions.md").write_text(
+            "## Question 1\nscope feature?\n", encoding="utf-8")
+        self.transcript([("Use AI-DLC. Scope: lean.", "Started.")])
+        self.assertFalse(_check("scope_change_asked", ws)[0])
 
     def test_commands_lack_passes_on_non_empty_log_without_text(self):
         ws, _intent = self.new_run()
@@ -383,6 +516,30 @@ class TestAssertionNegatives(TempCase):
         ws, intent = self.new_run()
         self.transcript([("First request.", "ok")])
         self.audit(intent, ("HUMAN_TURN", {}, "Something else."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_fail_when_no_user_turn_was_sent(self):
+        ws, intent = self.new_run()
+        self.transcript([], scenario=["First request."])
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_fail_on_forged_transcript(self):
+        ws, intent = self.new_run()
+        self.transcript([("Invented request.", "ok")], scenario=["First request."])
+        self.audit(intent, ("HUMAN_TURN", {}, "Invented request."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_fail_when_the_run_stopped_early(self):
+        ws, intent = self.new_run()
+        self.transcript([("First request.", "ok")], scenario=["First request.", "Second: yes."])
+        self.audit(intent, ("HUMAN_TURN", {}, "First request."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_fail_without_a_scenario(self):
+        ws, intent = self.new_run()
+        self.transcript([("First request.", "ok")], scenario=None)
+        check._SCENARIO_TURNS = None
+        self.audit(intent, ("HUMAN_TURN", {}, "First request."))
         self.assertFalse(_check("human_turns_match_transcript", ws)[0])
 
     def test_human_turns_match_transcript_fails_without_transcript(self):

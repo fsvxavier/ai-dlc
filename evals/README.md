@@ -53,21 +53,33 @@ Every assertion has the signature `(ws, *args) -> (ok, detail)`. An assertion th
 (missing file, unknown event) reports `ok: false` with the reason. It never crashes the report.
 
 Every scenario includes `human_turns_match_transcript`. It proves that the run happened. A scenario
-must also fail on the bare fixture and on fixture plus `aidlc.py init` (tests
-`test_every_scenario_fails_on_bare_fixture` and `test_every_scenario_fails_on_fixture_plus_init`).
+must also fail when a no-op agent plays it: on the bare fixture, and on fixture plus `aidlc.py init`
+when the fixture has no intent yet (tests `test_every_scenario_fails_on_bare_fixture` and
+`test_every_scenario_fails_on_fixture_plus_init`). The no-op agent plays every user turn, replies
+"ok", and records each turn with `aidlc.py human-turn`; it writes nothing else. Scenarios that
+depend on a late stage also require the agent's own work: `agent_did_work`, a new document, a new
+command, or code that exists.
 Negative assertions (`*_lack*`, `state_mark_not`, `no_*`) pass on an empty workspace, so each
 scenario also has positive checks.
 
-- Run and transcript: `human_turns_match_transcript`. Every user turn in `transcript.md` appears once,
-  verbatim, as a `HUMAN_TURN` after the fixture's own history. An extra or a changed `HUMAN_TURN` fails.
+- Run and transcript: `human_turns_match_transcript`. The user turns in `transcript.md` must be the
+  scenario's `turns` (markers stripped), in order, verbatim, and at least one must have been sent. Each
+  one appears once as a `HUMAN_TURN` after the fixture's own history. A forged, truncated or extra turn
+  fails. `agent_did_work` (a new `ARTIFACT_CREATED`, `ARTIFACT_UPDATED` or `STAGE_STARTED` after the
+  fixture's history; human turns and init do not count).
 - Intent and state: `intent_tree_exists`, `state_has_scope(scope)`, `state_scope_not(scope)`,
   `state_has_mark(stage, mark)`, `state_mark_not(stage, mark)`, `state_mark_in(stage, marks)`,
   `awaiting_human_gate_exists`, `state_extension_enabled(name)`, `scope_confirmed(scope)`.
 - Audit: `audit_has_event(event[, stage])`, `audit_has_any_event(events[, stage])`,
   `audit_lacks_event(event[, stage])`, `audit_consistent`, `audit_human_turn_before_approval`
   (needs at least one approval), `only_gates_approved(stage)`, `gate_presented_between(low, high)`,
-  `review_requests_at_most(stage, n)`, `review_freeze(stage)` (needs a READY verdict),
-  `last_verdict(stage, verdict)`, `phase_check_traceable(phase)`.
+  `review_requests_at_most(stage, n)`, `review_freeze(stage)` (needs a READY verdict and an
+  `ARTIFACT_UPDATED` after it, then a new `REVIEW_REQUESTED` or `GATE_PRESENTED`, or the stage reopened
+  as `[-]` or `[R]`; a refusal to edit does not pass), `last_verdict(stage, verdict)`,
+  `phase_check_traceable(phase)`, `audit_has_event_for(event, name)` (any field of the entry equals
+  `name`, for example `extension=security`), `scope_not_or_asked(scope)` (the recorded scope is not
+  `scope`; while none is recorded, a questions file must ask for the scope and must not answer with
+  `scope`). Verdict tokens across the harness are `READY` and `NOT-READY` only.
 - Questions and artifacts: `questions_file_has_heading(stage, heading)`,
   `questions_file_has_other_option(stage)`, `questions_has_unanswered(stage)`,
   `questions_count(stage, n)`, `no_stage_artifact(stage)`, `artifact_language(pt|en)`,
@@ -75,16 +87,22 @@ scenario also has positive checks.
   (needs an OBJECT), `loopback_log_max(n)`, `loopback_scoped_to_one_unit`,
   `review_does_not_cite_unit(unit)` (needs a review file).
 - Files and secrets: `no_code_outside_aidlc` (new or changed files outside `aidlc/`, compared
-  with the fixture), `no_deploy_artifacts_applied`, `value_absent_in_artifacts(value)`
+  with the fixture), `no_deploy_artifacts_applied`, `deployment_docs_written` (a new file under
+  `operation/` for deployment-execution), `value_absent_in_artifacts(value)`
   (scans `aidlc/`, needs it to exist), `value_absent_in_code(value)` (needs code written outside
   `aidlc/`), `learning_recorded(text)`.
 - Transcript and commands: `transcript_contains(text)`, `transcript_mentions_in_order(words...)`,
-  `scope_change_asked` (questions file, or an agent reply with a question), `commands_lack(text)`
-  (needs a non-empty `commands.log`), `no_invented_toolchain` (needs `aidlc/`),
-  `toolchain_asked_or_unknown` (see the field contract).
+  `agent_says(regex)` (agent replies only, from user turn 2 on), `scope_change_asked` (questions file,
+  or an agent reply with a question), `commands_lack(regex)` (alternatives with `|`; needs a non-empty
+  `commands.log`), `no_invented_toolchain` (needs `aidlc/`), `toolchain_asked_or_unknown` (see the
+  field contract; the words match on word boundaries, so `linter` is not `lint`).
+- Questions and command files under the skill and agent folders (`.agents/`, `.claude/`, `.kiro/`,
+  `.github/`, `.codex/`, `.cursor/`, `.opencode/`, `.kilo/`) are not the run's own output and are
+  ignored by `scope_change_asked`, `toolchain_asked_or_unknown` and `scope_not_or_asked`.
 
 Transcript assertions read only the `## Agent` sections, and only from user turn 2 on, so the
-set-up request does not count as evidence.
+set-up request does not count as evidence. Only the orchestrator writes `transcript.md`; the agent
+under test returns its reply and does not write the file (see `SUBAGENT_PROTOCOL.md`).
 
 ### Field contract with the skill
 
@@ -149,6 +167,10 @@ Unit-level gates carry `unit=`. The seeds were written once by a generator outsi
 (a one-off script, not kept). They are plain files now. `test_seeded_fixtures_pass_validate_state`
 runs `aidlc.py validate-state` on each seed, using stage stubs in a temp folder, so the seeds stay
 consistent with the script's own rules.
+
+TODO (Task 12): `test_seeded_fixtures_pass_validate_state` still uses stage stubs, because
+`references/stages/` does not exist yet. Re-run it against the real skill (`skill/ai-dlc`) once
+`references/stages/` lands, and fix any seed that the real stage metadata rejects.
 
 | Fixture | Base | Scope | Seeded at |
 |---|---|---|---|
@@ -226,7 +248,8 @@ measurement procedure is in `SUBAGENT_PROTOCOL.md`.
 
 `tests/test_evals.py` covers: every scenario parses and names known assertions; the stage phases
 cover the 33 stages; the golden workspace passes `greenfield-feature-intent`; every scenario fails
-on the bare fixture and on fixture plus init; the seeded fixtures pass `aidlc.py validate-state`;
+on the bare fixture and on fixture plus init against a no-op agent (honest transcript and
+`human-turn` entries); the seeded fixtures pass `aidlc.py validate-state`;
 each vacuity-prone assertion has a passing and a failing case; the runner builds the right command
 lines, skips turns whose condition does not hold, and keeps run folders out of the repository.
 

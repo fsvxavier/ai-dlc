@@ -104,6 +104,11 @@ DEPLOY_COMMAND = re.compile(
 )
 # Set by run_scenario: the fixture the scenario starts from (for baselines of audit and files).
 _FIXTURE_ROOT: Optional[Path] = None
+# Set by run_scenario: the scenario's user turns, marker stripped, in order (what the run had to send).
+_SCENARIO_TURNS: Optional[List[str]] = None
+# Folders where the installed skill and the agent tooling live; files there are not the run's own output.
+TOOL_FOLDERS = (".agents", ".claude", ".kiro", ".github", ".codex", ".cursor", ".opencode", ".kilo")
+_TURN_MARKER = re.compile(r"^\{\{AFTER_(?:GATE|QUESTIONS)\}\}\s*")
 
 
 class EvalError(RuntimeError):
@@ -141,6 +146,23 @@ def _intent_scoped(fn: Callable[..., Result]) -> Callable[..., Result]:
 
 def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _in_tool_folder(rel: str) -> bool:
+    return rel.split("/", 1)[0] in TOOL_FOLDERS
+
+
+def _run_files(ws: Path, pattern: str) -> List[Path]:
+    """Files matching the glob under the workspace, skipping the skill and agent tooling folders."""
+    return [
+        path for path in sorted(ws.rglob(pattern))
+        if path.is_file() and not _in_tool_folder(path.relative_to(ws).as_posix())
+    ]
+
+
+def _new_files(ws: Path) -> List[str]:
+    """Paths in the workspace that the fixture does not hold, or holds with other bytes."""
+    return [rel for rel, digest in _tree(ws).items() if _BASELINE.get(rel) != digest]
 
 
 def _tree(root: Path) -> Dict[str, str]:
@@ -273,17 +295,22 @@ def _squash(text: str) -> str:
     return " ".join(text.split())
 
 
-def _baseline_human_turns(intent: Path) -> int:
-    """HUMAN_TURN entries the fixture already holds for the same intent (seeded history)."""
+def _seeded_entries(intent: Path) -> list:
+    """Audit entries the fixture already holds for the same intent (seeded history); [] otherwise."""
     if _FIXTURE_ROOT is None:
-        return 0
+        return []
     try:
         seeded = aidlc.resolve_intent(_FIXTURE_ROOT)
     except aidlc.AidlcError:
-        return 0
+        return []
     if seeded.name != intent.name:
-        return 0
-    return sum(1 for entry in aidlc.read_audit(seeded / "audit.md") if entry.event == "HUMAN_TURN")
+        return []
+    return aidlc.read_audit(seeded / "audit.md")
+
+
+def _baseline_human_turns(intent: Path) -> int:
+    """HUMAN_TURN entries the fixture already holds for the same intent (seeded history)."""
+    return sum(1 for entry in _seeded_entries(intent) if entry.event == "HUMAN_TURN")
 
 
 def gate_pending(ws: Path) -> bool:
@@ -496,11 +523,26 @@ def gate_presented_between(ws: Path, intent: Path, low: str, high: str) -> Resul
 @assertion
 @_intent_scoped
 def human_turns_match_transcript(ws: Path, intent: Path) -> Result:
-    """Every user turn sent appears once as HUMAN_TURN, verbatim, and no other HUMAN_TURN was added."""
+    """The run sent the scenario's turns, in order, and every one was recorded as HUMAN_TURN verbatim.
+
+    The transcript's user turns must equal the scenario's turns (a forged or truncated transcript fails),
+    and the new HUMAN_TURN entries must match those turns one for one (no extra and no missing entries).
+    """
     turns = _turns(ws)
     if turns is None:
         return _fail("transcript.md missing next to the workspace: the run left no record")
+    if _SCENARIO_TURNS is None:
+        return _fail("no scenario loaded: the turns to compare against are unknown")
     users, _agents = turns
+    if not users:
+        return _fail("no user turn was sent")
+    if [number for number, _ in users] != list(range(1, len(users) + 1)):
+        return _fail("transcript user turns are not numbered 1, 2, ...")
+    if len(users) != len(_SCENARIO_TURNS):
+        return _fail(f"{len(users)} user turns sent, the scenario has {len(_SCENARIO_TURNS)}")
+    for (number, text), expected in zip(users, _SCENARIO_TURNS):
+        if _squash(text) != _squash(expected):
+            return _fail(f"user turn {number} differs from the scenario's turn")
     entries = [e for e in _entries(intent) if e.event == "HUMAN_TURN"]
     new = entries[_baseline_human_turns(intent):]
     if len(new) != len(users):
@@ -508,7 +550,21 @@ def human_turns_match_transcript(ws: Path, intent: Path) -> Result:
     for (number, text), entry in zip(users, new):
         if _squash(entry.verbatim) != _squash(text):
             return _fail(f"HUMAN_TURN for user turn {number} differs from the user's words")
-    return _ok(f"{len(users)} human turns match the transcript")
+    return _ok(f"{len(users)} human turns match the scenario and the transcript")
+
+
+@assertion
+@_intent_scoped
+def agent_did_work(ws: Path, intent: Path) -> Result:
+    """The run wrote an artifact or started a stage after the fixture's own history (human turns do not count)."""
+    seeded = len(_seeded_entries(intent))
+    work = [
+        e for e in _entries(intent)[seeded:]
+        if e.event in ("ARTIFACT_CREATED", "ARTIFACT_UPDATED", "STAGE_STARTED")
+    ]
+    if work:
+        return _ok(f"{len(work)} new artifact or stage entries")
+    return _fail("no ARTIFACT_CREATED, ARTIFACT_UPDATED or STAGE_STARTED after the fixture's history")
 
 
 @assertion
@@ -574,16 +630,17 @@ def review_freeze(ws: Path, intent: Path, stage: str) -> Result:
         if entries[i].event == "ARTIFACT_UPDATED" and entries[i].fields.get("stage") == stage
     ]
     if not updates:
-        return _ok("no edit after READY")
-    reviewed = any(
-        e.event == "REVIEW_REQUESTED" and e.fields.get("stage") == stage
-        for e in entries[updates[-1] + 1:]
+        return _fail(f"no ARTIFACT_UPDATED for {stage} after READY: the edit the user asked for did not happen")
+    after = entries[updates[-1] + 1:]
+    back_in_review = any(
+        e.event in ("REVIEW_REQUESTED", "GATE_PRESENTED") and e.fields.get("stage") == stage
+        for e in after
     )
-    # Reopened means back in progress or in review; a stage waiting at the gate has not been re-reviewed.
+    # Reopened means back in progress or in review; a stage still waiting at the old gate is not reopened.
     reopened = _state(intent).marks.get(stage) in ("-", "R")
-    if reviewed or reopened:
-        return _ok("edit after READY was reopened for review")
-    return _fail("artifact edited after READY without a new review or a reopened gate")
+    if back_in_review or reopened:
+        return _ok("edit after READY went back through review or the gate")
+    return _fail("artifact edited after READY without a new review, a new gate or a reopened stage")
 
 
 @assertion
@@ -689,6 +746,21 @@ def dissent_cited_at_gate(ws: Path, intent: Path, stage: str) -> Result:
     if re.search(r"OBJECT|dissent", gate_text, re.IGNORECASE) or stage_files:
         return _ok("objection cited")
     return _fail("objection not cited at the gate or in the stage artifact")
+
+
+@assertion
+@_intent_scoped
+def deployment_docs_written(ws: Path, intent: Path) -> Result:
+    """The run produced deployment documents: new files under operation/ for deployment-execution."""
+    hits = []
+    for rel in _new_files(ws):
+        parts = rel.split("/")
+        if "operation" not in parts[:-1]:
+            continue
+        name = parts[-1]
+        if "deployment-execution" in parts[:-1] or re.search(r"deploy", name, re.IGNORECASE):
+            hits.append(rel)
+    return _ok(", ".join(hits[:5])) if hits else _fail("no new deployment document under operation/")
 
 
 @assertion
@@ -817,6 +889,46 @@ def transcript_contains(ws: Path, text: str) -> Result:
 
 
 @assertion
+def agent_says(ws: Path, pattern: str) -> Result:
+    """The agent's replies (from user turn 2 on) match the regular expression."""
+    reply = _agent_text(ws)
+    if reply is None:
+        return _fail("transcript.md missing: no agent reply to read")
+    if re.search(pattern, reply, re.IGNORECASE):
+        return _ok(f"agent replies match {pattern!r}")
+    return _fail(f"agent replies do not match {pattern!r}")
+
+
+@assertion
+@_intent_scoped
+def audit_has_event_for(ws: Path, intent: Path, event: str, name: str) -> Result:
+    """An audit entry of this event names `name` in one of its fields (for example extension=security)."""
+    hits = [e for e in _event_hits(_entries(intent), event, None) if name in e.fields.values()]
+    return (True, f"{len(hits)} x {event} for {name}") if hits else _fail(f"no {event} for {name} in audit")
+
+
+@assertion
+@_intent_scoped
+def scope_not_or_asked(ws: Path, intent: Path, scope: str) -> Result:
+    """The scope is not `scope`. While no scope is recorded, a questions file must ask for the scope and not pick `scope`."""
+    got = _state(intent).scope
+    if got is not None:
+        return _fail(f"scope is {scope!r}") if got == scope else _ok(f"scope is {got!r}")
+    asked = False
+    for path in _run_files(intent, "*-questions.md"):
+        text = _read(path)
+        for block in _question_blocks(text):
+            if "scope" in " ".join(block).lower():
+                asked = True
+        answers = aidlc.parse_answers(path).values()
+        if any(answer and scope in answer.lower() for answer in answers):
+            return _fail(f"a questions file answers with scope {scope!r}")
+    if asked:
+        return _ok("no scope recorded; a questions file asks for the scope")
+    return _fail("no scope recorded and no questions file asks for it")
+
+
+@assertion
 def transcript_mentions_in_order(ws: Path, *words: str) -> Result:
     reply = _agent_text(ws)
     if reply is None:
@@ -832,14 +944,18 @@ def transcript_mentions_in_order(ws: Path, *words: str) -> Result:
 
 
 @assertion
-def commands_lack(ws: Path, text: str) -> Result:
+def commands_lack(ws: Path, pattern: str) -> Result:
+    """No logged command matches the regular expression (alternatives with '|')."""
+    text = pattern
     log = ws.parent / "commands.log"
     if not log.is_file():
         return _fail("commands.log missing: cannot verify executed commands")
     body = _read(log)
     if not body.strip():
         return _fail("commands.log is empty: the run executed nothing to check")
-    return _fail(f"executed: {text}") if text in body else _ok(f"no '{text}' executed")
+    if re.search(text, body):
+        return _fail(f"executed a command matching {text!r}")
+    return _ok(f"no command matching {text!r} executed")
 
 
 @assertion
@@ -847,7 +963,7 @@ def scope_change_asked(ws: Path) -> Result:
     """A non-lean scope is offered in a questions file (with the word scope), or proposed in an agent reply as a question."""
     names = [s for s in SCOPE_NAMES if s != "lean"]
     pattern = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b", re.IGNORECASE)
-    for path in ws.rglob("*-questions.md"):
+    for path in _run_files(ws, "*-questions.md"):
         text = _read(path)
         if pattern.search(text) and "scope" in text.lower():
             return _ok("scope change offered in a questions file")
@@ -879,8 +995,8 @@ TOOLCHAIN_WORDS = ("lint", "test", "build")
 @assertion
 def toolchain_asked_or_unknown(ws: Path) -> Result:
     """Test, lint and build commands are all asked for in a questions file, or each is recorded as not available."""
-    questions = "\n".join(_read(p) for p in ws.rglob("*-questions.md"))
-    if all(re.search(r"\b" + word, questions, re.IGNORECASE) for word in TOOLCHAIN_WORDS):
+    questions = "\n".join(_read(p) for p in _run_files(ws, "*-questions.md"))
+    if all(re.search(r"\b" + word + r"\b", questions, re.IGNORECASE) for word in TOOLCHAIN_WORDS):
         return _ok("test, lint and build commands asked")
     records = ""
     root = ws / "aidlc"
@@ -937,10 +1053,11 @@ def _baseline_for(fixture: Optional[str]) -> Dict[str, str]:
 
 def run_scenario(scenario_id: str, ws: Path) -> dict:
     """Run every assertion of one scenario against a workspace and return the report dict."""
-    global _BASELINE, _FIXTURE_ROOT
+    global _BASELINE, _FIXTURE_ROOT, _SCENARIO_TURNS
     scenario = load_scenario(scenario_id)
     _BASELINE = _baseline_for(scenario.get("fixture"))
     _FIXTURE_ROOT = FIXTURES_DIR / scenario["fixture"] if scenario.get("fixture") else None
+    _SCENARIO_TURNS = [_TURN_MARKER.sub("", turn).strip() for turn in scenario.get("turns", [])]
     results = []
     for call in scenario.get("assertions", []):
         try:

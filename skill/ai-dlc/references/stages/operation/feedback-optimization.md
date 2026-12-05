@@ -53,7 +53,7 @@ outputs: operation/feedback-optimization/slo-report.md, cost-analysis.md, drift-
 
 Measure the running system against its objectives, find cost savings, drift and operational toil, and turn
 what is learned into proposals for the next Ideation cycle. This stage reads live data only after the
-operation opt-in. Without it, it works from the records and the exports the person provides.
+operation opt-in. While it reads `false`, it works from the records and the exports the person provides.
 
 ## When it runs
 
@@ -62,8 +62,7 @@ Conditional. It runs when ongoing operational monitoring and optimization are ne
 
 **Operation opt-in.** A live target is an environment, a production system or its monitoring. This stage queries live
 monitoring, billing or configuration data, or runs a drift check against a live environment, only when `aidlc-state.md`
-contains the line `operation_opt_in: true`. The line is written only after the person answers A to the opt-in question (Step 2). The person can withdraw consent at any time. Then set `operation_opt_in: false` in `aidlc-state.md`, record `DECISION_RECORDED stage=feedback-optimization question_kind=operation-opt-in decision=revoke`, and run no further live step. If the line is absent and this stage would act on a live target, ask that question, unless an earlier Operation
-stage already logged `DECISION_RECORDED` with `question_kind=operation-opt-in`, and keep that decision. Without the line,
+contains the line `operation_opt_in: true`. Set the line to `true` only after the person answers A to the opt-in question (Step 2). The person can withdraw consent at any time. Then set it back to `false` in `aidlc-state.md`, record `DECISION_RECORDED stage=feedback-optimization question_kind=operation-opt-in decision=revoke`, and run no further live step. Unless the line reads `true`, ask that question when this stage would act on a live target (unless an earlier Operation stage already recorded the decision, and keep that decision). While the line reads `false`, 
 this stage uses only the workspace's records and the exports the person gives, and its completion message names each
 check that did not run.
 
@@ -88,7 +87,7 @@ check that did not run.
    feature or a new issue; and which operational toil should be automated. When the opt-in question is due, add it as
    `## Question N: Operation opt-in` with these options: `A) Yes, the operation stages may run their live steps for this intent: provision or change environments, deploy, run migrations and smoke tests, apply monitoring changes, run load tests, and read live monitoring, billing and drift data (records the operation opt-in)`,
    `B) No, documents and configuration only (Recommended)`, and `X) Other (please specify)`. Say in the question that only A
-   sets the opt-in, and that any other answer leaves the line unset.
+   sets the opt-in, and that any other answer leaves the line at `false`.
    Ask in the file, not in the chat. End your turn and wait. When the person replies, record their words verbatim at the start of your
    next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a
    HUMAN_TURN you did not receive.
@@ -96,9 +95,9 @@ check that did not run.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers operation/feedback-optimization-questions.md`. It exits 1 while any
    answer is empty. For the opt-in question, after the answer:
    on A, record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=feedback-optimization question_kind=operation-opt-in decision=yes`
-   and add the line `operation_opt_in: true` under `## Current Status` in `aidlc-state.md`;
-   on B, record the same event with `decision=no` and leave the line unset;
-   on X, record it with `decision=other`, leave the line unset, and ask a follow-up question (a new `## Question N`). Record the clarified answer the same way as A or B.
+   and set the `operation_opt_in` line under `## Current Status` in `aidlc-state.md` to `true`;
+   on B, record the same event with `decision=no` and leave the line at `false`;
+   on X, record it with `decision=other`, leave the line at `false`, and ask a follow-up question (a new `## Question N`). Record the clarified answer the same way as A or B.
    Flag vague answers and contradictions. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and wait.
    At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this
    if a hook already recorded it). Never record a HUMAN_TURN you did not receive. A blanket reply such as "go with the recommended" answers

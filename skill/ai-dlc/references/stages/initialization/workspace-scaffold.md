@@ -61,21 +61,29 @@ approval gate and no skip rule.
    - `aidlc/spaces/<space>/knowledge/`, free-form team domain knowledge. It
      stays empty until the team adds files.
    - `aidlc/spaces/<space>/memory/`, the guardrail folder (`org.md`, `team.md`,
-     `project.md`).
+     `project.md`). Seed it in step 4 below.
    Never seed these folders with README files.
-4. Verify the intent layout that `init` created. It creates `ideation/`,
+4. Seed the memory layers. Copy each file only when its target is absent, and never
+   overwrite an existing file: a team's affirmed practices live there.
+   - Copy `references/memory-seeds/org.md`, `team.md` and `project.md` into
+     `aidlc/spaces/<space>/memory/`.
+   - The intent's `memory.md` is the intent diary that `init` creates empty; it is
+     not seeded.
+   The phase seeds in `references/memory-seeds/phases/` are not copied. The conductor
+   reads the matching one from the skill at each phase start.
+5. Verify the intent layout that `init` created. It creates `ideation/`,
    `inception/`, `construction/`, `operation/` and `verification/` under the
    intent folder, plus `aidlc-state.md`, `audit.md` and `memory.md`. `init`
    does not create `initialization/`: initialization stages write no artifacts
    folder. Phase folders the scope excludes stay empty; do not delete them. Do
    not create per-stage folders here; a stage creates its own folder when it
    first writes an artifact.
-5. Confirm in one plain line that the workspace is ready and name the intent
+6. Confirm in one plain line that the workspace is ready and name the intent
    folder the person's work will live in. Do not print the directory tree.
-6. Record the end: `python3 <skill>/scripts/aidlc.py audit STAGE_COMPLETED stage=workspace-scaffold`.
+7. Record the end: `python3 <skill>/scripts/aidlc.py audit STAGE_COMPLETED stage=workspace-scaffold`.
    As in step 2, this is recorded in audit only; state-init marks the stage
    `[x]` when it writes Stage Progress.
-7. Continue automatically to workspace-detection. Do not wait for the person.
+8. Continue automatically to workspace-detection. Do not wait for the person.
 
 ## Artifacts
 

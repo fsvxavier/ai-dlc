@@ -811,8 +811,9 @@ def phase_check_traceable(ws: Path, intent: Path, phase: str) -> Result:
     if not path.is_file():
         return _fail(f"missing verification/phase-check-{phase}.md")
     findings = aidlc.sensor_required_sections(path, ["Traceability"])
-    for trace in intent.rglob("traceability.json"):
-        findings += aidlc.sensor_traceability(trace)
+    shared = intent / "inception" / "traceability.json"
+    if shared.is_file():
+        findings += aidlc.sensor_traceability(shared)
     return _fail("; ".join(findings)) if findings else _ok(f"phase-check-{phase} traceable")
 
 

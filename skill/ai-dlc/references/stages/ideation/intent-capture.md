@@ -168,7 +168,7 @@ stage.
    - In `ideation/intent-capture-questions.md`, add or reuse the section
      `## Assumption Confirmation`. List every assumption, then the options
      `A. Accept assumptions` and `B. Convert to follow-up questions`, with a blank `[Answer]:`.
-   - Record the decision with `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED question-kind=assumption-confirmation`.
+   - Record the decision with `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=intent-capture question_kind=assumption-confirmation`.
      End your turn and wait. When the person replies, record their words
      verbatim at the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
      (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
@@ -177,7 +177,7 @@ stage.
    - On `B. Convert to follow-up questions`, fill the answer, append follow-up
      `## Question <n>` items, collect and confirm them, then revise both artifacts.
      Re-run the summary confirmation (Step 5) and record a fresh receipt before you re-save the artifacts.
-   - Record the answer with `audit QUESTION_ANSWERED question-kind=assumption-confirmation`.
+   - Record the answer with `audit QUESTION_ANSWERED stage=intent-capture question_kind=assumption-confirmation`.
    - Do not run the reviewer or go to the gate while an assumption confirmation
      `[Answer]:` is blank. If assumptions remain after a conversion, reuse and
      reset the section and repeat this step.

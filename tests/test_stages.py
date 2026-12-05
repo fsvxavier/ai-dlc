@@ -19,13 +19,8 @@ REQUIRED_FIELDS = (
     "slug", "phase", "order", "execution", "condition", "lead_agent",
     "support_agents", "mode", "consumes", "requires_stage",
 )
-# Fixed list of the 14 roles plus the conductor (persona-less init owner).
-KNOWN_AGENTS = {
-    "conductor",
-    "architect", "architecture-reviewer", "platform-engineer", "compliance",
-    "composer", "delivery", "design", "developer", "devsecops", "operations",
-    "pipeline-deploy", "product", "product-lead", "quality",
-}
+# The roles a stage may name: one persona file per role, plus the conductor (persona-less init owner).
+KNOWN_AGENTS = {path.stem for path in (STAGES_DIR.parent / "agents").glob("*.md")} | {"conductor"}
 
 INITIALIZATION = {
     "workspace-scaffold": "0.1",
@@ -575,12 +570,12 @@ class TestOperationStageRules(unittest.TestCase):
     )
     OPT_IN_B = "B) No, documents and configuration only (Recommended)"
     REVOKE = (
-        "The person can withdraw consent at any time. Then set `operation_opt_in: false` in `aidlc-state.md`, "
+        "The person can withdraw consent at any time. Then set it back to `false` in `aidlc-state.md`, "
         "record `DECISION_RECORDED stage={slug} question_kind=operation-opt-in decision=revoke`, "
         "and run no further live step."
     )
     OTHER = (
-        "on X, record it with `decision=other`, leave the line unset, and ask a follow-up question "
+        "on X, record it with `decision=other`, leave the line at `false`, and ask a follow-up question "
         "(a new `## Question N`). Record the clarified answer the same way as A or B."
     )
 
@@ -640,10 +635,22 @@ class TestOperationStageRules(unittest.TestCase):
         for slug in OPERATION_LIVE:
             self.assertIn(self.OTHER, _normalized(self.bodies[slug]), msg=slug)
 
-    def test_opt_in_line_is_written_only_after_a_yes(self):
+    def test_opt_in_line_is_set_to_true_only_after_a_yes(self):
         for slug in OPERATION_LIVE:
-            self.assertIn("The line is written only after the person answers A to the opt-in question",
-                          _normalized(self.bodies[slug]), msg=slug)
+            text = _normalized(self.bodies[slug])
+            self.assertIn("Set the line to `true` only after the person answers A to the opt-in question", text,
+                          msg=slug)
+            self.assertIn("set the `operation_opt_in` line under `## Current Status` in `aidlc-state.md` to `true`",
+                          text, msg=slug)
+
+    def test_opt_in_line_is_seeded_false_and_never_described_as_absent(self):
+        for slug in OPERATION_LIVE:
+            text = _normalized(self.bodies[slug])
+            self.assertIn("Unless the line reads `true`, ask that question", text, msg=slug)
+            self.assertIn("While the line reads `false`", text, msg=slug)
+            for stale in ("If the line is absent", "leave the line unset", "Without the line,", "is absent and",
+                          "add the line `operation_opt_in: true`", "The line is written only after"):
+                self.assertNotIn(stale, text, msg=f"{slug}: {stale}")
         for slug, body in self.bodies.items():
             self.assertNotIn("The person sets that line", body, msg=slug)
 

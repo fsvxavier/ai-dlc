@@ -25,6 +25,20 @@ Repeat until `aidlc.py next` prints `none`:
 Run every AI-DLC command as written, as a command of its own. Do not add a `cd` before it or a
 pipe after it, and keep the path as written.
 
+## Choosing a scope
+
+Run this once, when a new workflow starts, before `init`. A resumed intent already has its scope.
+
+1. Run `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. It prints the scopes whose keyword triggers match, one per line, and exits 0 even when nothing matches.
+2. **One match**: show it with the alternatives and ask the person to confirm. A keyword match is only a candidate.
+3. **No match, or several**: act as the composer. Read `references/agents/composer.md` and `references/knowledge/composer/composing.md`, then:
+   a. Score the five factors (intent ambiguity, structural uncertainty, verification entropy, risk, unresolved assumptions), each from 0 to 1, with one line of evidence from the request and the workspace.
+   b. Run `python3 <skill>/scripts/aidlc.py ars --iae <n> --csu <n> --ve <n> --r <n> --ua <n>` and copy its output verbatim. Exit 2 means a factor is outside [0, 1]: correct it and run again. Do not work out the score by hand.
+   c. Propose one stock scope from `references/scopes.md`, with the justification both ways: each stage it runs and why it is needed, each stage it leaves out and why that is safe, and what evidence would bring the left-out stage back.
+4. Show the proposal and wait. The person confirms it or picks another scope. Never choose a scope silently.
+5. Create the intent with the confirmed scope: `python3 <skill>/scripts/aidlc.py init --label "<label>" --scope <scope> --space <space>`.
+6. Record the decision in the new audit log: `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=conductor question_kind=scope decision=<scope>`.
+
 ## Stage frontmatter contract
 
 Each stage file starts with a frontmatter block. The conductor reads these keys:
@@ -95,6 +109,13 @@ bigger scope in chat, with the reason, and wait for the person to confirm. After
 3. Mark the stages that enter the new scope and were `[S]` as `[ ]`, and the stages that leave it as `[S]`.
    Run `validate-state` to check the result.
 
+## Memory layers and phase guardrails
+
+At the start of each phase, read the phase guardrails in `references/memory-seeds/phases/<phase>.md` and apply them to every
+stage of that phase. Before a stage reads a team practice, read the layers in `aidlc/spaces/<space>/memory/` as
+`references/knowledge/shared/rules-reading.md` says. Precedence, least to most specific: org, team, project, phase. For each
+topic the most specific non-empty layer wins, and the Mandated and Forbidden rules of org always apply.
+
 ## Phase close
 
 When the last in-scope stage of a phase completes, close the phase before you start the next phase:
@@ -137,10 +158,11 @@ Questions are written to the stage's questions file first, so the file shows wha
 
 The live steps of the Operation stages (provisioning, deploying, migrations, smoke tests, load tests,
 live monitoring reads) run only when `aidlc-state.md` contains `operation_opt_in: true` under
-`## Current Status`. The person sets it by answering the opt-in question of an Operation stage. They
-can withdraw it at any time. Each change is recorded as
+`## Current Status`. The state template seeds the line as `operation_opt_in: false`. An Operation stage sets it to
+`true` only when the person answers A to the opt-in question, and back to `false` on revocation. They can withdraw
+it at any time. Each change is recorded as
 `DECISION_RECORDED stage=<slug> question_kind=operation-opt-in decision=<yes|revoke>`, and the latest
-decision wins. Without the line, an Operation stage writes its plans and documents and marks each live step
+decision wins. While the line reads `false`, an Operation stage writes its plans and documents and marks each live step
 `not run: operation opt-in not set`.
 
 ## Files and commands
@@ -156,6 +178,8 @@ The state files have clear owners:
 - `aidlc-state.md` holds the checkboxes, the scope and the Unit lines. You update those with your file tools.
   Check the result with `validate-state`.
 - The stage's own artifacts and questions file are written with your file tools, as the stage file says.
+- `aidlc/spaces/<space>/knowledge/` is optional team domain context. Read it when it holds files, as
+  `references/knowledge/shared/knowledge-readme-template.md` says. The team owns it; agents read it and do not write to it.
 
 ## Diary
 

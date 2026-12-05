@@ -1,0 +1,36 @@
+# AI-DLC State: {{label}}
+
+<!-- Checkbox states: [ ] pending, [-] in progress, [?] awaiting human, [R] in review, [x] approved, [S] skipped. Written by aidlc.py and the ai-dlc skill. -->
+
+## Project Information
+<!-- Workspace Detection fills: project type (greenfield or brownfield), stack, build and test commands. -->
+- Label: {{label}}
+- Created: {{created_at}}
+
+## Scope Configuration
+- Scope: {{scope}}
+- Depth: pending
+
+## Runtime State
+- Active phase: none
+- Active stage: none
+
+## Extensions
+| Extension | Enabled | Decided At |
+|-----------|---------|------------|
+
+## Phase Progress
+<!-- Filled by the workflow as phases start and finish. -->
+
+## Stage Progress
+<!-- Empty on init. A later step writes one line per stage of the scope, as `- [ ] <slug>`, read from the stage files. -->
+
+## Unit Progress
+<!-- Filled when construction starts: one block per unit, one line per for_each stage. -->
+
+## Current Status
+- Status: initialized
+
+## Session Resume Point
+<!-- Resume from the artifacts, then memory.md, then audit.md, then this file. -->
+- Next action: none yet

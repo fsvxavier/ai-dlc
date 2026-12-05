@@ -287,15 +287,16 @@ records it as a `collaborators` change.
 
 | Tool | What to expect |
 |---|---|
-| Claude Code | The skill, the `AGENTS.md` import through `CLAUDE.md`, and with `--with-hooks` reply recording, the five guards on Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob and Bash, and a stop reminder the agent sees. |
-| Codex | Skill and instruction block; with `--with-hooks` reply recording, the five guards on shell commands and file patches, and a stop reminder. Codex asks you to trust the hooks once. |
-| Cursor | Skill and instruction block; with `--with-hooks` reply recording (`beforeSubmitPrompt`), the five guards (`preToolUse`, `beforeShellExecution`, `beforeReadFile`) and a stop reminder. |
-| Copilot | Skill and instruction block; with `--with-hooks` reply recording (`prompt` field), the five guards (`preToolUse`) and a stop reminder, as `bash` entries. |
+| Claude Code | The skill, the `AGENTS.md` import through `CLAUDE.md`, and with `--with-hooks` reply recording, the five guards on Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob and Bash, artifact recording after Edit, Write, MultiEdit, NotebookEdit and Bash, and a stop reminder the agent sees. |
+| Codex | Skill and instruction block; with `--with-hooks` reply recording, the five guards on shell commands and file patches, artifact recording after them, and a stop reminder. Codex asks you to trust the hooks once. |
+| Cursor | Skill and instruction block; with `--with-hooks` reply recording (`beforeSubmitPrompt`), the five guards (`preToolUse`, `beforeShellExecution`, `beforeReadFile`), artifact recording (`afterFileEdit`, `afterShellExecution`) and a stop reminder. |
+| Copilot | Skill and instruction block; with `--with-hooks` reply recording (`prompt` field), the five guards (`preToolUse`), artifact recording (`postToolUse`) and a stop reminder, as `bash` entries. |
 | OpenCode, Kilo Code | Skill and instruction block only. No hooks, so the rules are prompt-level, plus the script's refusals. The reviewer agent (with `--with-reviewers`) denies edit and shell. |
-| Kiro | Skill in `.kiro/skills/ai-dlc/` and the instruction block; with `--with-hooks` reply recording (`UserPromptSubmit`), the five guards (`PreToolUse`, refusal by exit code 2) and a stop reminder. |
+| Kiro | Skill in `.kiro/skills/ai-dlc/` and the instruction block; with `--with-hooks` reply recording (`UserPromptSubmit`), the five guards (`PreToolUse`, refusal by exit code 2), artifact recording (`PostToolUse`) and a stop reminder. |
 
 The five guards are `write-guard`, `audit-guard`, `artifact-freeze`, `review-scope` and `install-guard`
-(`plugins/ai-dlc/skills/ai-dlc/references/hooks.md`). A refused call comes back to the agent with a message that starts with `AI-DLC:` and
+(`plugins/ai-dlc/skills/ai-dlc/references/hooks.md`). `artifact-record` refuses nothing: after a tool runs and at the end of
+the turn it records `ARTIFACT_CREATED` or `ARTIFACT_UPDATED`, marked `by=hook`, for each artifact file changed without a record. A refused call comes back to the agent with a message that starts with `AI-DLC:` and
 says what to do instead. To turn one off for an intent, ask the agent, or set `- <hook>: off` under `## Hooks` in
 `aidlc-state.md`.
 

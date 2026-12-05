@@ -287,15 +287,16 @@ o registra como uma mudança em `collaborators`.
 
 | Ferramenta | O que esperar |
 |---|---|
-| Claude Code | A skill, a importação do `AGENTS.md` por meio do `CLAUDE.md` e, com `--with-hooks`, registro de respostas, os cinco guards em Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob e Bash, e um lembrete de parada que o agente vê. |
-| Codex | Skill e bloco de instruções; com `--with-hooks`, registro de respostas, os cinco guards em comandos de shell e patches de arquivo, e um lembrete de parada. O Codex pede que você confie nos hooks uma vez. |
-| Cursor | Skill e bloco de instruções; com `--with-hooks`, registro de respostas (`beforeSubmitPrompt`), os cinco guards (`preToolUse`, `beforeShellExecution`, `beforeReadFile`) e um lembrete de parada. |
-| Copilot | Skill e bloco de instruções; com `--with-hooks`, registro de respostas (campo `prompt`), os cinco guards (`preToolUse`) e um lembrete de parada, como entradas `bash`. |
+| Claude Code | A skill, a importação do `AGENTS.md` por meio do `CLAUDE.md` e, com `--with-hooks`, registro de respostas, os cinco guards em Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob e Bash, registro de artefatos depois de Edit, Write, MultiEdit, NotebookEdit e Bash, e um lembrete de parada que o agente vê. |
+| Codex | Skill e bloco de instruções; com `--with-hooks`, registro de respostas, os cinco guards em comandos de shell e patches de arquivo, registro de artefatos depois deles e um lembrete de parada. O Codex pede que você confie nos hooks uma vez. |
+| Cursor | Skill e bloco de instruções; com `--with-hooks`, registro de respostas (`beforeSubmitPrompt`), os cinco guards (`preToolUse`, `beforeShellExecution`, `beforeReadFile`), registro de artefatos (`afterFileEdit`, `afterShellExecution`) e um lembrete de parada. |
+| Copilot | Skill e bloco de instruções; com `--with-hooks`, registro de respostas (campo `prompt`), os cinco guards (`preToolUse`), registro de artefatos (`postToolUse`) e um lembrete de parada, como entradas `bash`. |
 | OpenCode, Kilo Code | Apenas skill e bloco de instruções. Sem hooks, então as regras ficam no nível do prompt, além das recusas do script. O agente revisor (com `--with-reviewers`) nega edição e shell. |
-| Kiro | Skill em `.kiro/skills/ai-dlc/` e o bloco de instruções; com `--with-hooks`, registro de respostas (`UserPromptSubmit`), os cinco guards (`PreToolUse`, recusa por exit code 2) e um lembrete de parada. |
+| Kiro | Skill em `.kiro/skills/ai-dlc/` e o bloco de instruções; com `--with-hooks`, registro de respostas (`UserPromptSubmit`), os cinco guards (`PreToolUse`, recusa por exit code 2), registro de artefatos (`PostToolUse`) e um lembrete de parada. |
 
 Os cinco guards são `write-guard`, `audit-guard`, `artifact-freeze`, `review-scope` e `install-guard`
-(`plugins/ai-dlc/skills/ai-dlc/references/hooks.md`). Uma chamada recusada volta para o agente com uma mensagem que começa com `AI-DLC:` e
+(`plugins/ai-dlc/skills/ai-dlc/references/hooks.md`). O `artifact-record` não recusa nada: depois que uma ferramenta roda e no fim
+do turno, ele registra `ARTIFACT_CREATED` ou `ARTIFACT_UPDATED`, marcado `by=hook`, para cada arquivo de artefato alterado sem registro. Uma chamada recusada volta para o agente com uma mensagem que começa com `AI-DLC:` e
 diz o que fazer em vez disso. Para desligar um deles para um intent, peça ao agente, ou defina `- <hook>: off` sob `## Hooks` em
 `aidlc-state.md`.
 

@@ -64,13 +64,13 @@ files that differ. Run `python3 install.py --help` for the full option list.
 
 | Tool (`--tools`) | Skill folder (project) | Instruction file | Hooks (`--with-hooks`) | Reviewer agent (`--with-reviewers`) |
 |---|---|---|---|---|
-| `claude-code` | `.claude/skills/ai-dlc/` | `AGENTS.md` plus `CLAUDE.md` importing it | `.claude/settings.json`: reply recording, the five guards, stop reminder | `.claude/agents/` |
-| `codex` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.codex/hooks.json`: reply recording, the five guards (shell and patches), stop reminder | `.codex/agents/` (TOML) |
-| `cursor` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.cursor/hooks.json`: reply recording, the five guards, stop reminder | `.cursor/agents/` |
-| `copilot` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.github/hooks/aidlc.json`: reply recording, the five guards, stop reminder (bash entries) | `.github/agents/` (`.agent.md`) |
+| `claude-code` | `.claude/skills/ai-dlc/` | `AGENTS.md` plus `CLAUDE.md` importing it | `.claude/settings.json`: reply recording, the five guards, artifact recording, stop reminder | `.claude/agents/` |
+| `codex` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.codex/hooks.json`: reply recording, the five guards (shell and patches), artifact recording, stop reminder | `.codex/agents/` (TOML) |
+| `cursor` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.cursor/hooks.json`: reply recording, the five guards, artifact recording, stop reminder | `.cursor/agents/` |
+| `copilot` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.github/hooks/aidlc.json`: reply recording, the five guards, artifact recording, stop reminder (bash entries) | `.github/agents/` (`.agent.md`) |
 | `opencode` | `.agents/skills/ai-dlc/` | `AGENTS.md` | none | `.opencode/agents/` |
 | `kilo` | `.agents/skills/ai-dlc/` | `AGENTS.md` | none | `.kilo/agents/` |
-| `kiro` | `.kiro/skills/ai-dlc/` | `AGENTS.md` | `.kiro/hooks/aidlc.json`: reply recording, the five guards (exit 2), stop reminder | `.kiro/agents/` |
+| `kiro` | `.kiro/skills/ai-dlc/` | `AGENTS.md` | `.kiro/hooks/aidlc.json`: reply recording, the five guards (exit 2), artifact recording, stop reminder | `.kiro/agents/` |
 
 What each tool gets, in short:
 
@@ -78,8 +78,9 @@ What each tool gets, in short:
   run five guards before a tool runs: `write-guard` (no write outside `aidlc/` before the plan is approved), `audit-guard`
   (only `aidlc.py` writes `audit.md`), `artifact-freeze` (no edit of a `READY` artifact until `ARTIFACT_UPDATED` voids the
   verdict), `review-scope` (an open per-unit review cannot reach another Unit's folder) and `install-guard` (no `sudo`, and
-  no system package install the person has not approved into the plan). A stop reminder reports state findings, at most
-  three times in a row for the same findings. `plugins/ai-dlc/skills/ai-dlc/references/hooks.md` describes each one.
+  no system package install the person has not approved into the plan). After a tool runs, `artifact-record` records
+  `ARTIFACT_CREATED` or `ARTIFACT_UPDATED` (marked `by=hook`) for each artifact file the agent changed without recording it.
+  A stop reminder reports state findings, at most three times in a row for the same findings. `plugins/ai-dlc/skills/ai-dlc/references/hooks.md` describes each one.
 - Each hook can be turned off for one intent with `- <hook>: off` under `## Hooks` in `aidlc-state.md`.
 - On every tool, hooks or not, `aidlc.py` refuses a `GATE_APPROVED` without a `HUMAN_TURN` after its `GATE_PRESENTED`.
 - OpenCode and Kilo Code get no hooks; their rules are prompt-level only, plus the script's refusals.
@@ -166,7 +167,7 @@ poc, spike), `refactor` (refactor, clean up, simplify), `security-patch` (securi
 | `adapters/` | Installer-only files: `shared/` instruction blocks, Kiro hooks, and reviewer agents for Codex, OpenCode, Kilo Code and Kiro |
 | `tests/` | unittest suite, including the repository checks (vendor-term scan, skill layout) |
 | `plugins/ai-dlc/skills/ai-dlc/evals/` | Behaviour scenarios, checker, local runner and recorded results |
-| `docs/` | Design notes; `docs/usage-guide.md` is the practical guide |
+| `docs/` | Usage guide (`docs/usage-guide.md`) and its translations |
 | `AGENTS.md` | Guidance for agents working on this repository |
 
 ## Testing
@@ -205,10 +206,9 @@ Earlier runs: [`red-baseline.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/red
   describes the order; it does not run Units in separate worktrees.
 - **No multi-team unit claims.** The skill does not coordinate which team owns a Unit, and it does not lock Units between
   people.
-- **No artifact-recording hook.** `ARTIFACT_*` events are recorded by the agent through `aidlc.py`; no hook records them
-  after a write. The guards read those records, so an unrecorded write is not frozen.
 - **Hook coverage differs by tool.** Codex sees file reads only through the shell, so `review-scope` checks commands there,
-  not its own file reads. Cursor's `beforeReadFile` and Kiro's `PreToolUse` exit-2 refusal follow the tools' documentation
+  not its own file reads. `artifact-record` sees a write only after the tool ran and at the end of the turn, so a write it
+  records was not refused by `artifact-freeze`; recording it voids a `READY` verdict, as it should. Cursor's `beforeReadFile` and Kiro's `PreToolUse` exit-2 refusal follow the tools' documentation
   as checked on 2026-12-05 and were not run against an installed copy.
 - **Gates are guardrails, not a security boundary.** They are enforced by the skill's rules, the state checks and, where
   hooks run, by hooks. Hooks fail open on any error and are best effort. On tools without hooks (OpenCode, Kilo Code, and

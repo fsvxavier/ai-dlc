@@ -68,8 +68,8 @@ them. Do not write a reserved event unless a procedure you are following says to
 | `STAGE_STARTED` | A stage's mark becomes `[-]` | `stage`, optional `unit` |
 | `STAGE_SKIPPED` | A stage is skipped with a reason, and its mark becomes `[S]` | `stage`, optional `unit`, `reason` |
 | `STAGE_COMPLETED` | A stage's output is approved and its mark becomes `[x]` | `stage`, optional `unit` |
-| `ARTIFACT_CREATED` | A new artifact is written for a stage | `stage`, `path`, optional `unit` |
-| `ARTIFACT_UPDATED` | An existing artifact is changed for a stage | `stage`, `path`, optional `unit` |
+| `ARTIFACT_CREATED` | A new artifact is written for a stage | `stage`, `path`, optional `unit`, `by=hook` when the artifact-record hook wrote the record |
+| `ARTIFACT_UPDATED` | An existing artifact is changed for a stage | `stage`, `path`, optional `unit`, `by=hook` when the artifact-record hook wrote the record |
 
 ### Gates and the person's words
 

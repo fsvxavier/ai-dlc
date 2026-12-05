@@ -44,6 +44,7 @@ Example: - unit-a: functional-design=[x] nfr-requirements=[-]
 - artifact-freeze: on
 - review-scope: on
 - install-guard: on
+- artifact-record: on
 - stop-reminder: on
 
 ## Session Resume Point

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ai-dlc",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AI-Driven Development Life Cycle: a gated, auditable process from intent to operation, sized to the task (lean fix to full system), with human approval at every gate.",
   "author": {
     "name": "fsvxavier"

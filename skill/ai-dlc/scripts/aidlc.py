@@ -6,6 +6,7 @@ Exit codes: 0 ok, 1 check failed or state error, 2 usage error.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -609,6 +610,246 @@ def validate_state(stages: List[Stage], state: State, audit: object) -> List[str
 
 
 # --------------------------------------------------------------------------
+# Document sensors (deterministic checks on Markdown artifacts)
+# --------------------------------------------------------------------------
+
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_MD_HEADING = re.compile(r"^ {0,3}(#{1,4})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
+_ARTIFACT_ID = re.compile(r"\b(?:NFR|FR|US|UC|UNIT)-\d{3}\b")
+_UNIT_ID = re.compile(r"\bUNIT-\d{3}\b")
+_DEPENDS_LINE = re.compile(r"^\s*[-*]\s+(UNIT-\d{3})\s+depends_on:(.*)$")
+_SOURCE_TAG = re.compile(r"\[source:\s*\S[^\]]*\]", re.IGNORECASE)
+_ASSUMPTION_TAG = re.compile(r"\[assumption\]", re.IGNORECASE)
+_QUESTION_HEADING = re.compile(r"^ {0,3}#{2,3}[ \t]+(Question\b.*?)[ \t]*$", re.IGNORECASE)
+_ANSWER_LINE = re.compile(r"^\s*\[Answer\]:(.*)$", re.IGNORECASE)
+_LEADING_LETTER = re.compile(r"^([a-zA-Z])(?=$|[).:]|\s+[-\u2013\u2014]\s)")
+SNIPPET_MAX = 60
+
+
+def _without_comments(text: str) -> str:
+    return _HTML_COMMENT.sub("", text.replace("\r\n", "\n"))
+
+
+def _document_lines(text: str) -> List[Tuple[str, bool]]:
+    """Return (line, in_code) pairs; HTML comments are removed, fence lines are in_code."""
+    fence: Optional[str] = None
+    lines: List[Tuple[str, bool]] = []
+    for line in _without_comments(text).split("\n"):
+        if fence is None:
+            opened = _FENCE_OPEN.match(line)
+            if opened:
+                fence = opened.group(1)
+                lines.append((line, True))
+            else:
+                lines.append((line, False))
+            continue
+        lines.append((line, True))
+        stripped = line.strip()
+        if stripped and set(stripped) == {fence[0]} and len(stripped) >= len(fence):
+            fence = None
+    return lines
+
+
+def _md_sections(text: str) -> List[Tuple[int, str, List[Tuple[str, bool]]]]:
+    """Return (level, title, body) for every heading.
+
+    A body runs until the next heading of the same or a higher level; deeper headings
+    are part of it, separated by a blank line so their paragraphs stay apart.
+    """
+    segments: List[Tuple[int, str, List[Tuple[str, bool]]]] = []
+    for line, in_code in _document_lines(text):
+        heading = None if in_code else _MD_HEADING.match(line)
+        if heading:
+            segments.append((len(heading.group(1)), heading.group(2).strip(), []))
+        elif segments:
+            segments[-1][2].append((line, in_code))
+    sections = []
+    for index, (level, title, own) in enumerate(segments):
+        body = list(own)
+        for deeper_level, _, deeper_own in segments[index + 1:]:
+            if deeper_level <= level:
+                break
+            body.append(("", False))
+            body.extend(deeper_own)
+        sections.append((level, title, body))
+    return sections
+
+
+def _named_bodies(text: str, name: str) -> List[List[Tuple[str, bool]]]:
+    wanted = name.strip().casefold()
+    return [body for _, title, body in _md_sections(text) if title.casefold() == wanted]
+
+
+def _has_content(body: List[Tuple[str, bool]]) -> bool:
+    return any(line.strip() for line, _ in body)
+
+
+def _paragraphs(body: List[Tuple[str, bool]]) -> List[str]:
+    """Blocks of text lines separated by blank lines or code fences (a list block is one block)."""
+    paragraphs: List[str] = []
+    current: List[str] = []
+    for line, in_code in body:
+        if in_code or not line.strip():
+            if current:
+                paragraphs.append(" ".join(current))
+                current = []
+        else:
+            current.append(line.strip())
+    if current:
+        paragraphs.append(" ".join(current))
+    return paragraphs
+
+
+def _snippet(text: str) -> str:
+    return text if len(text) <= SNIPPET_MAX else text[:SNIPPET_MAX - 3] + "..."
+
+
+def _unique(findings: List[str]) -> List[str]:
+    return list(dict.fromkeys(findings))
+
+
+def sensor_required_sections(artifact: Path, sections: List[str]) -> List[str]:
+    """Findings for headings that are missing or whose body has no text (comments do not count)."""
+    text = _read_text(Path(artifact))
+    findings: List[str] = []
+    for name in sections:
+        bodies = _named_bodies(text, name)
+        if not bodies:
+            findings.append(f'missing section: "{name}"')
+        elif not any(_has_content(body) for body in bodies):
+            findings.append(f'empty section: "{name}"')
+    return findings
+
+
+def sensor_upstream_coverage(artifact: Path, upstream: List[Path]) -> List[str]:
+    """Findings for every requirement, story, use case or unit ID defined upstream but never cited."""
+    cited = set(_ARTIFACT_ID.findall(_without_comments(_read_text(Path(artifact)))))
+    defined: Dict[str, str] = {}
+    for path in upstream:
+        for found in _ARTIFACT_ID.findall(_without_comments(_read_text(Path(path)))):
+            defined.setdefault(found, Path(path).name)
+    return [
+        f"not cited: {ident} (from {source})"
+        for ident, source in sorted(defined.items())
+        if ident not in cited
+    ]
+
+
+def _records(data: dict, key: str) -> List[dict]:
+    records = data.get(key) or []
+    if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
+        raise AidlcError(f'traceability key "{key}" must be a list of objects')
+    return records
+
+
+def sensor_traceability(trace_json: Path) -> List[str]:
+    """Findings for requirements without a story, stories without a unit, and dangling references."""
+    try:
+        data = json.loads(_read_text(Path(trace_json)))
+    except ValueError as exc:
+        raise AidlcError(f"{trace_json}: invalid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise AidlcError(f"{trace_json}: top level must be an object")
+    requirements = _records(data, "requirements")
+    stories = _records(data, "stories")
+    units = _records(data, "units")
+    story_ids = {story.get("id") for story in stories}
+    unit_ids = {unit.get("id") for unit in units}
+
+    findings: List[str] = []
+    for req in requirements:
+        linked = req.get("stories") or []
+        findings += [f"ORPHAN:{ref}" for ref in linked if ref not in story_ids]
+        if not any(ref in story_ids for ref in linked):
+            findings.append(f"GAP:{req.get('id')}")
+    for story in stories:
+        linked = story.get("units") or []
+        findings += [f"ORPHAN:{ref}" for ref in linked if ref not in unit_ids]
+        if not any(ref in unit_ids for ref in linked):
+            findings.append(f"GAP:{story.get('id')}")
+    return _unique(findings)
+
+
+def sensor_claim_sources(artifact: Path, sections: List[str]) -> List[str]:
+    """Findings for paragraphs of the named sections that carry neither [source: ...] nor [assumption]."""
+    text = _read_text(Path(artifact))
+    findings: List[str] = []
+    for name in sections:
+        bodies = _named_bodies(text, name)
+        if not bodies:
+            findings.append(f'missing section: "{name}"')
+        for body in bodies:
+            for paragraph in _paragraphs(body):
+                if not (_SOURCE_TAG.search(paragraph) or _ASSUMPTION_TAG.search(paragraph)):
+                    findings.append(f'untagged paragraph in "{name}": {_snippet(paragraph)}')
+    return _unique(findings)
+
+
+def sensor_unit_dag(units_md: Path) -> List[str]:
+    """Findings for undefined dependencies (ORPHAN) and dependency cycles (CYCLE)."""
+    graph: Dict[str, List[str]] = {}
+    for line, in_code in _document_lines(_read_text(Path(units_md))):
+        match = None if in_code else _DEPENDS_LINE.match(line)
+        if not match:
+            continue
+        deps = graph.setdefault(match.group(1), [])
+        deps.extend(dep for dep in _UNIT_ID.findall(match.group(2)) if dep not in deps)
+
+    findings = [
+        f"ORPHAN:{dep}"
+        for unit in graph
+        for dep in graph[unit]
+        if dep not in graph
+    ]
+
+    on_stack: List[str] = []
+    done: set = set()
+
+    def visit(node: str) -> None:
+        on_stack.append(node)
+        for dep in graph.get(node, []):
+            if dep in on_stack:
+                cycle = on_stack[on_stack.index(dep):] + [dep]
+                findings.append("CYCLE:" + "->".join(cycle))
+            elif dep not in done:
+                visit(dep)
+        on_stack.pop()
+        done.add(node)
+
+    for unit in graph:
+        if unit not in done:
+            visit(unit)
+    return _unique(findings)
+
+
+def _normalize_answer(value: str) -> str:
+    match = _LEADING_LETTER.match(value)
+    if match:
+        return match.group(1).upper() + value[1:]
+    return value
+
+
+def parse_answers(questions_md: Path) -> Dict[str, Optional[str]]:
+    """Map each `## Question` heading text to its first non-empty [Answer] (None when empty)."""
+    answers: Dict[str, Optional[str]] = {}
+    current: Optional[str] = None
+    for line, in_code in _document_lines(_read_text(Path(questions_md))):
+        if in_code:
+            continue
+        heading = _QUESTION_HEADING.match(line)
+        if heading:
+            current = heading.group(1)
+            answers.setdefault(current, None)
+            continue
+        answer = _ANSWER_LINE.match(line) if current is not None else None
+        if answer and answers[current] is None:
+            value = answer.group(1).strip()
+            answers[current] = _normalize_answer(value) if value else None
+    return answers
+
+
+# --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
 
@@ -695,6 +936,34 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sensor(args: argparse.Namespace) -> int:
+    if args.sensor_name == "required-sections":
+        findings = sensor_required_sections(Path(args.artifact), args.sections)
+    elif args.sensor_name == "upstream-coverage":
+        findings = sensor_upstream_coverage(Path(args.artifact), [Path(p) for p in args.upstream])
+    elif args.sensor_name == "traceability":
+        findings = sensor_traceability(Path(args.trace_json))
+    elif args.sensor_name == "claim-sources":
+        findings = sensor_claim_sources(Path(args.artifact), args.sections)
+    else:
+        findings = sensor_unit_dag(Path(args.units_md))
+    for finding in findings:
+        print(finding)
+    return 1 if findings else 0
+
+
+def cmd_answers(args: argparse.Namespace) -> int:
+    answers = parse_answers(Path(args.file))
+    empty = False
+    for number, value in enumerate(answers.values(), start=1):
+        if value is None:
+            empty = True
+            print(f"Q{number}: EMPTY")
+        else:
+            print(f"Q{number}: {value}")
+    return 1 if empty else 0
+
+
 def _add_project_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--root", default=".")
     parser.add_argument("--skill-dir", default=str(DEFAULT_SKILL_DIR), metavar="DIR",
@@ -743,6 +1012,36 @@ def build_parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="print scope, current stage and counts by mark")
     _add_project_flags(status)
     status.set_defaults(func=cmd_status)
+
+    sensor = sub.add_parser("sensor", help="run a document sensor (exit 1 on findings)")
+    sensors = sensor.add_subparsers(dest="sensor_name", required=True, metavar="NAME")
+
+    req = sensors.add_parser("required-sections", help="sections must exist and have text")
+    req.add_argument("artifact")
+    req.add_argument("--sections", nargs="+", required=True, metavar="HEADING")
+    req.set_defaults(func=cmd_sensor)
+
+    cover = sensors.add_parser("upstream-coverage", help="every upstream ID must be cited")
+    cover.add_argument("artifact")
+    cover.add_argument("--upstream", nargs="+", required=True, metavar="FILE")
+    cover.set_defaults(func=cmd_sensor)
+
+    trace = sensors.add_parser("traceability", help="check the trace JSON for gaps and orphans")
+    trace.add_argument("trace_json")
+    trace.set_defaults(func=cmd_sensor)
+
+    claims = sensors.add_parser("claim-sources", help="paragraphs need [source: ...] or [assumption]")
+    claims.add_argument("artifact")
+    claims.add_argument("--sections", nargs="+", required=True, metavar="HEADING")
+    claims.set_defaults(func=cmd_sensor)
+
+    dag = sensors.add_parser("unit-dag", help="unit dependencies must form an acyclic graph")
+    dag.add_argument("units_md")
+    dag.set_defaults(func=cmd_sensor)
+
+    answers = sub.add_parser("answers", help="print each question's answer (exit 1 if any is empty)")
+    answers.add_argument("file")
+    answers.set_defaults(func=cmd_answers)
     return parser
 
 

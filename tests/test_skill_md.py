@@ -280,6 +280,10 @@ class SkillMdTests(unittest.TestCase):
         self.assertIn("Looks correct", self.text)
         self.assertIn("[Answer]:", self.text)
 
+    def test_audit_log_is_written_only_by_the_script(self):
+        self.assertIn("never by hand, and never with a timestamp you made up", self.text)
+        self.assertIn("(named)", self.text)
+
     def test_red_baseline_quotes_appear_verbatim(self):
         baseline = RED_BASELINE.read_text(encoding="utf-8")
         section = baseline.split("## Failure patterns", 1)[1].split("## No failure to fix", 1)[0]

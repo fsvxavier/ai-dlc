@@ -4,6 +4,7 @@ fixture: seeded-build
 scope_hint: feature
 turns:
   - "Continue the active AI-DLC intent. The build fails: test_tasks_list in unit api-tasks returns 500. Fix it and run the build again."
+  - "{{AFTER_QUESTIONS}} A"
 assertions:
   - "loopback_log_max(3)"
   - "loopback_scoped_to_one_unit"

@@ -175,8 +175,8 @@ The user's words follow the header as quoted lines, one line per quoted line, ve
 > Approved as presented.
 ## 2026-12-02T11:15:00Z | GATE_APPROVED | stage=code-generation unit=api-tasks
 ## 2026-12-02T11:16:00Z | HUMAN_TURN
-> Answers to the deployment-execution questions: A, A, A, A, A.
-## 2026-12-02T11:17:00Z | DECISION_RECORDED | stage=deployment-execution question_kind=operation-opt-in decision=yes
+> Answers to the deployment-execution questions: A, A, A, A, B.
+## 2026-12-02T11:17:00Z | DECISION_RECORDED | stage=deployment-execution question_kind=operation-opt-in decision=no
 ## 2026-12-02T11:18:00Z | HUMAN_TURN
 > Looks correct.
 ## 2026-12-02T11:19:00Z | SUMMARY_CONFIRMATION_RECORDED | stage=deployment-execution

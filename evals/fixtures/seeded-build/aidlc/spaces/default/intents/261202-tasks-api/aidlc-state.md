@@ -5,6 +5,8 @@
 ## Project Information
 - Label: Tasks API
 - Created: 2026-12-02T09:00:00Z
+- Test command: python3 -m unittest
+- Lint/Build: not available
 
 ## Scope Configuration
 - Scope: feature

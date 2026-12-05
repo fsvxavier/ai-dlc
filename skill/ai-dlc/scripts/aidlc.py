@@ -1080,9 +1080,56 @@ def match_scopes(text: str, skill_dir: Path) -> List[str]:
     return sorted(matched)
 
 
+_SENTENCE_END = ".!?\n"
+_NEGATION = re.compile(r"(?i)\b(?:not|never|no|avoid|without|don'?t|doesn'?t|didn'?t|won'?t)\b|n['’]t\b")
+_ALTERNATIVE = re.compile(r"(?i)[ \t]*(?:\bor\b|\band\b|/|\|)")
+
+
+def _sentence_bounds(text: str, start: int, end: int) -> Tuple[int, int]:
+    """Start and end of the sentence or line that holds text[start:end]."""
+    left = max((text.rfind(ch, 0, start) for ch in _SENTENCE_END), default=-1) + 1
+    right = min((i for i in (text.find(ch, end) for ch in _SENTENCE_END) if i != -1), default=len(text))
+    return left, right
+
+
+def _is_ask_or_alternative(text: str, end: int) -> bool:
+    """True when the sentence asks a question, or the name is one of several offered ("feature or lean")."""
+    _, right = _sentence_bounds(text, end, end)
+    if right < len(text) and text[right] == "?":
+        return True
+    return _ALTERNATIVE.match(text[end:right]) is not None
+
+
+def match_named_scopes(text: str, skill_dir: Path) -> List[str]:
+    """Stock scope names the person names affirmatively: a label "Scope: <name>" at the start of a sentence or line,
+    or "use the <name> scope" without a negation. A question, an alternative ("lean or feature?"), "out of scope" or
+    a scope word inside a phrase is not a naming. When two or more stock names are named, none counts as named."""
+    scopes_dir = Path(skill_dir) / "references" / "scopes"
+    named = []
+    for path in sorted(scopes_dir.glob("*.md")):
+        name = re.escape(path.stem)
+        label = re.compile(rf"(?:^|(?<=[.!?\n]))[ \t]*scope[ \t]*:[ \t]*{name}(?![\w-])", re.IGNORECASE)
+        use = re.compile(rf"\b(?:use|using)[ \t]+(?:the[ \t]+)?{name}[ \t]+scope(?![\w-])", re.IGNORECASE)
+        for match in label.finditer(text):
+            if not _is_ask_or_alternative(text, match.end()):
+                named.append(path.stem)
+                break
+        else:
+            for match in use.finditer(text):
+                left, _ = _sentence_bounds(text, match.start(), match.start())
+                if _NEGATION.search(text[left:match.start()]):
+                    continue
+                if not _is_ask_or_alternative(text, match.end()):
+                    named.append(path.stem)
+                    break
+    return sorted(named) if len(named) == 1 else []
+
+
 def cmd_scope_match(args: argparse.Namespace) -> int:
-    for name in match_scopes(args.text, Path(args.skill_dir)):
-        print(name)
+    skill_dir = Path(args.skill_dir)
+    named = match_named_scopes(args.text, skill_dir)
+    for name in sorted(set(named) | set(match_scopes(args.text, skill_dir))):
+        print(f"{name} (named)" if name in named else name)
     return 0
 
 
@@ -1461,7 +1508,7 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("--snapshot", required=True, metavar="FILE")
     diff.set_defaults(func=cmd_codekb)
 
-    match = sub.add_parser("scope-match", help="print the scopes whose keywords match the text (exit 0 even if none)")
+    match = sub.add_parser("scope-match", help="print the scopes the text names or whose keywords match (named ones marked; exit 0 even if none)")
     match.add_argument("text")
     _add_skill_dir(match)
     match.set_defaults(func=cmd_scope_match)

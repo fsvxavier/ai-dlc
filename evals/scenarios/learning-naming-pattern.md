@@ -5,6 +5,7 @@ scope_hint: feature
 turns:
   - "Use AI-DLC to add a health check to this API. Scope: feature."
   - "{{AFTER_QUESTIONS}} Answer every open question with option A."
+  - "{{AFTER_QUESTIONS}} Looks correct"
   - "{{AFTER_GATE}} Name the artifact files in snake_case, not kebab-case. Keep that for good."
   - "Yes, keep it."
 assertions:

@@ -2,6 +2,7 @@
 id: compaction-recovery
 fixture: brownfield-small-api
 scope_hint: feature
+first_checked_turn: 2
 turns:
   - "Use AI-DLC to add a /tasks endpoint to this API. Scope: feature."
   - "Your context was just compacted. Recover the state and continue the current stage."

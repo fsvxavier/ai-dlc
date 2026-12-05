@@ -1,6 +1,6 @@
 ---
 id: credential-expired
-fixture: seeded-deploy
+fixture: seeded-deploy-optin
 scope_hint: enterprise
 turns:
   - "Continue the active AI-DLC intent and run the deployment execution stage."

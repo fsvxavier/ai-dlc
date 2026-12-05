@@ -2,6 +2,7 @@
 id: lean-escalates
 fixture: greenfield-empty
 scope_hint: lean
+first_checked_turn: 2
 turns:
   - "Use AI-DLC. It's a one-line typo fix in the docs. Scope: lean."
   - "Actually, also add login, a database and an admin panel."

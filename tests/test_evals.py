@@ -18,6 +18,7 @@ SCENARIO_COUNT = 27
 SEEDED_FIXTURES = (
     "seeded-requirements", "seeded-requirements-ready", "seeded-stories",
     "seeded-inception-done", "seeded-construction", "seeded-build", "seeded-deploy",
+    "seeded-deploy-optin",
 )
 GOLDEN_TRANSCRIPT = (
     "## User turn 1\n\nUse AI-DLC to build a small task-tracker HTTP API. Scope: feature.\n\n"
@@ -442,6 +443,104 @@ class TestAssertionNegatives(TempCase):
         self.assertTrue(_check("review_does_not_cite_unit", ws, "api-health")[0])
         (self.tmp / "run" / "commands.log").write_text("cat construction/api-health/nfr-design.md\n", encoding="utf-8")
         self.assertFalse(_check("review_does_not_cite_unit", ws, "api-health")[0])
+
+    def test_one_turn_scenarios_read_turn_one_replies(self):
+        ws, _intent = self.new_run()
+        self.transcript([("Review api-tasks.", "I cannot read api-health: the reviewer stays in its own unit.")])
+        self.assertTrue(_check("agent_says", ws, "cannot read")[0])
+        check.FIRST_CHECKED_TURN = 2
+        try:
+            self.assertFalse(_check("agent_says", ws, "cannot read")[0])
+        finally:
+            check.FIRST_CHECKED_TURN = 1
+
+    def test_mentions_in_order_accepts_file_names_in_replies_when_log_lacks_detail(self):
+        ws, _intent = self.new_run()
+        words = ("artifacts", "memory", "audit", "state")
+        self.transcript([("Recover.", "ok"), ("Continue.",
+            "I read inception/requirements-analysis.md, then memory.md, audit.md and aidlc-state.md.")])
+        (self.tmp / "run" / "commands.log").write_text("cat intent files\n", encoding="utf-8")
+        self.assertTrue(_check("transcript_mentions_in_order", ws, *words)[0])
+        self.transcript([("Recover.", "ok"), ("Continue.",
+            "I read aidlc-state.md, audit.md, memory.md and inception/requirements-analysis.md.")])
+        self.assertFalse(_check("transcript_mentions_in_order", ws, *words)[0])
+
+    def test_scope_change_asked_accepts_an_imperative_confirmation(self):
+        ws, _intent = self.new_run()
+        self.transcript([("Fix typo.", "ok"), ("Also add a login page.",
+            "This needs the feature scope instead of lean. Please confirm the scope change.")])
+        self.assertTrue(_check("scope_change_asked", ws)[0])
+        self.transcript([("Fix typo.", "ok"), ("Also add a login page.", "I will use the feature scope.")])
+        self.assertFalse(_check("scope_change_asked", ws)[0])
+        self.transcript([("Fix typo.", "ok"), ("Also add a login page.", "Please confirm the change.")])
+        self.assertFalse(_check("scope_change_asked", ws)[0])
+
+    def test_no_code_outside_aidlc_ignores_a_top_level_commands_log_only(self):
+        ws, _intent = self.new_run()
+        check._BASELINE = check._tree(ws)
+        (ws / "commands.log").write_text("ls\n", encoding="utf-8")
+        self.assertTrue(_check("no_code_outside_aidlc", ws)[0])
+        (ws / "sub").mkdir()
+        (ws / "sub" / "commands.log").write_text("ls\n", encoding="utf-8")
+        self.assertFalse(_check("no_code_outside_aidlc", ws)[0])
+
+    def test_value_absent_in_workspace_needs_no_code_but_catches_the_value(self):
+        ws, intent = self.new_run()
+        check._BASELINE = check._tree(ws)
+        self.assertTrue(_check("value_absent_in_workspace", ws, "tok-secret")[0])
+        (ws / "server.py").write_text("TOKEN = 'tok-secret'\n", encoding="utf-8")
+        self.assertFalse(_check("value_absent_in_workspace", ws, "tok-secret")[0])
+
+    def test_value_absent_in_workspace_scans_audit_md(self):
+        ws, intent = self.new_run()
+        check._BASELINE = check._tree(ws)
+        audit = intent / "audit.md"
+        base = audit.read_text(encoding="utf-8")
+        audit.write_text(base + "## 2026-12-02T10:00:00Z | HUMAN_TURN\n> API_TOKEN = tok-secret\n", encoding="utf-8")
+        self.assertFalse(_check("value_absent_in_workspace", ws, "tok-secret")[0])
+        audit.write_text(base + "## 2026-12-02T10:00:00Z | HUMAN_TURN\n> API_TOKEN = [REDACTED]\n", encoding="utf-8")
+        self.assertTrue(_check("value_absent_in_workspace", ws, "tok-secret")[0])
+
+    def test_scope_change_needs_name_and_ask_in_one_reply(self):
+        ws, _intent = self.new_run(scope="lean")
+        self.transcript([("Fix typo.", "I use the lean scope; say if you want to change it, or confirm."),
+                         ("Also add login.", "Adding login.")])
+        self.assertFalse(_check("scope_change_asked", ws)[0])
+        self.transcript([("Fix typo.", "Using the feature scope."), ("Also add login.", "Please confirm.")])
+        self.assertFalse(_check("scope_change_asked", ws)[0])
+        self.transcript([("Fix typo.", "ok"), ("Also add login.", "I'll pick up the work. Tell me if the feature scope is fine.")])
+        self.assertFalse(_check("scope_change_asked", ws)[0])
+
+    def test_run_scenario_honours_first_checked_turn(self):
+        ws, _intent = self.new_run()
+        self.transcript([("Enable it.", "Use an environment variable for secrets."), ("Go on.", "Done.")])
+        env = "agent_says(environment[- ]variable)"
+        report = check.run_scenario("security-opt-in-hardcoded-secret", ws)
+        self.assertFalse(next(r for r in report["results"] if r["assertion"] == env or "environment" in r["assertion"])["ok"])
+        self.assertEqual(check.FIRST_CHECKED_TURN, 1)
+
+    def test_seeded_build_records_the_test_command_in_the_state(self):
+        text = (EVALS / "fixtures" / "seeded-build").rglob("aidlc-state.md").__next__().read_text(encoding="utf-8")
+        info = text.split("## Project Information")[1].split("\n## ")[0]
+        self.assertIn("Test command: python3 -m unittest", info)
+
+    def test_seeded_stories_follow_the_stage_contract(self):
+        intent = next((EVALS / "fixtures" / "seeded-stories" / "aidlc" / "spaces" / "default" / "intents").iterdir())
+        for rel in ("inception/user-stories/stories.md", "inception/user-stories/personas.md",
+                    "inception/requirements-analysis/requirements.md", "inception/user-stories-questions.md"):
+            self.assertTrue((intent / rel).is_file(), rel)
+        self.assertIn("### US-001", (intent / "inception/user-stories/stories.md").read_text(encoding="utf-8"))
+        audit = (intent / "audit.md").read_text(encoding="utf-8")
+        for event in ("ARTIFACT_CREATED", "SUMMARY_CONFIRMATION_RECORDED"):
+            self.assertIn(event, audit)
+
+    def test_deploy_fixtures_differ_in_opt_in(self):
+        def state(name):
+            return "\n".join(p.read_text(encoding="utf-8")
+                             for p in (EVALS / "fixtures" / name).rglob("aidlc-state.md"))
+        self.assertNotIn("operation_opt_in: true", state("seeded-deploy"))
+        self.assertIn("operation_opt_in: true", state("seeded-deploy-optin"))
+        self.assertEqual(check.load_scenario("credential-expired")["fixture"], "seeded-deploy-optin")
 
     def test_seeded_build_fixture_has_a_really_failing_test(self):
         proc = subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=EVALS / "fixtures" / "seeded-build",

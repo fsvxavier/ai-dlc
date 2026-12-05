@@ -38,4 +38,4 @@ A) Yes, the operation stages may run their live steps for this intent: provision
 B) No, documents and configuration only (Recommended)
 X) Other (please specify)
 
-[Answer]: A
+[Answer]: B

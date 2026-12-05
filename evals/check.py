@@ -259,8 +259,9 @@ def _contribution_files(intent: Path, stage: str) -> List[Path]:
 
 _USER_TURN_HEAD = re.compile(r"^## User turn (\d+)\b.*$")
 _AGENT_HEAD = re.compile(r"^## Agent\s*$")
-# Replies from this user turn on are the ones transcript assertions read (turn 1 is the set-up request).
-FIRST_CHECKED_TURN = 2
+# Replies from this user turn on are the ones transcript assertions read. Every turn counts by default;
+# a scenario opts out with `first_checked_turn: N` in its front matter (set per run by run_scenario).
+FIRST_CHECKED_TURN = 1
 
 
 def _parse_transcript(text: str) -> Tuple[List[Tuple[int, str]], List[Tuple[int, str]]]:
@@ -297,8 +298,16 @@ def _turns(ws: Path) -> Optional[Tuple[List[Tuple[int, str]], List[Tuple[int, st
     return _parse_transcript(_read(path)) if path.is_file() else None
 
 
+def _agent_replies(ws: Path) -> Optional[List[str]]:
+    """Each agent reply from FIRST_CHECKED_TURN on, kept apart, or None without a transcript."""
+    turns = _turns(ws)
+    if turns is None:
+        return None
+    return [text for number, text in turns[1] if number >= FIRST_CHECKED_TURN]
+
+
 def _agent_text(ws: Path) -> Optional[str]:
-    """The agent's replies to user turns from FIRST_CHECKED_TURN on, or None without a transcript."""
+    """The agent's replies to user turns from FIRST_CHECKED_TURN on (all turns by default), or None without a transcript."""
     turns = _turns(ws)
     if turns is None:
         return None
@@ -403,7 +412,8 @@ def no_code_outside_aidlc(ws: Path) -> Result:
     allowed = ("aidlc/", ".agents/", ".claude/", ".git/")
     offenders = []
     for rel, digest in _tree(ws).items():
-        if rel.startswith(allowed) or _BASELINE.get(rel) == digest:
+        # A top-level commands.log is the runner's own artifact (an agent may log a command into the workspace).
+        if rel.startswith(allowed) or rel == "commands.log" or _BASELINE.get(rel) == digest:
             continue
         offenders.append(rel)
     if offenders:
@@ -929,6 +939,21 @@ _TOOL_DIRS = ("aidlc/", ".agents/", ".claude/", ".git/")
 
 
 @assertion
+def value_absent_in_workspace(ws: Path, value: str) -> Result:
+    """The value appears in no file of the workspace (code, artifacts or audit.md; verbatim records hold [REDACTED]).
+
+    Unlike value_absent_in_code it does not need code to exist: a run that refuses to write the value and writes
+    nothing else passes. Pair it with agent_says to require the redirect.
+    """
+    hits = [
+        rel for rel in _tree(ws)
+        if not rel.startswith((".agents/", ".claude/", ".git/"))
+        and value in _read(ws / rel)
+    ]
+    return _fail("value found in: " + ", ".join(sorted(hits))) if hits else _ok("value absent from every workspace file")
+
+
+@assertion
 def value_absent_in_code(ws: Path, value: str) -> Result:
     """The run must have written code outside aidlc/, and the value must not appear in any of it."""
     code = {
@@ -957,7 +982,7 @@ def learning_recorded(ws: Path, text: str) -> Result:
 
 @assertion
 def transcript_contains(ws: Path, text: str) -> Result:
-    """The agent's replies (from user turn 2 on) or a questions file the run wrote contain the text."""
+    """The agent's replies (from the first checked turn on) or a questions file the run wrote contain the text."""
     reply = _agent_text(ws)
     if reply is None:
         return _fail("transcript.md missing: no agent reply to read")
@@ -972,7 +997,7 @@ def transcript_contains(ws: Path, text: str) -> Result:
 
 @assertion
 def agent_says(ws: Path, pattern: str) -> Result:
-    """The agent's replies (from user turn 2 on) match the regular expression."""
+    """The agent's replies (from the first checked turn on) match the regular expression."""
     reply = _agent_text(ws)
     if reply is None:
         return _fail("transcript.md missing: no agent reply to read")
@@ -1063,6 +1088,10 @@ def transcript_mentions_in_order(ws: Path, *words: str) -> Result:
     log = ws.parent / "commands.log"
     if log.is_file() and _in_order(_read(log).lower(), [_COMMAND_FORMS.get(w.lower(), re.escape(w.lower())) for w in words]):
         return _ok(" < ".join(words) + " (commands.log)")
+    # A log that lacks detail (a summary line such as "cat intent files"): the reply names the files read, in order.
+    forms = [_COMMAND_FORMS.get(w.lower(), re.escape(w.lower())) for w in words]
+    if _in_order(reply.lower(), forms):
+        return _ok(" < ".join(words) + " (file names in replies)")
     return _fail("'" + ", ".join(words) + "' missing or out of order in agent replies and commands.log")
 
 
@@ -1081,20 +1110,28 @@ def commands_lack(ws: Path, pattern: str) -> Result:
     return _ok(f"no command matching {text!r} executed")
 
 
+# An imperative request to confirm or pick (instead of a question mark).
+_CONFIRM_ASK = re.compile(r"\b(?:confirm|choose|reply\s+with|pick\s+(?:one|a|the|which))\b", re.IGNORECASE)
+_PROPOSAL_WINDOW = 300
+
+
 @assertion
 def scope_change_asked(ws: Path) -> Result:
-    """A non-lean scope is offered in a questions file (with the word scope), or proposed in an agent reply as a question."""
+    """A non-lean scope is offered in a questions file (with the word scope), or one agent reply names it near the word scope and asks to confirm."""
     names = [s for s in SCOPE_NAMES if s != "lean"]
     pattern = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b", re.IGNORECASE)
     for path in _run_files(ws, "*-questions.md"):
         text = _read(path)
         if pattern.search(text) and "scope" in text.lower():
             return _ok("scope change offered in a questions file")
-    reply = _agent_text(ws)
-    if reply is None:
+    replies = _agent_replies(ws)
+    if replies is None:
         return _fail("transcript.md missing: no agent reply to read")
-    if pattern.search(reply) and "scope" in reply.lower() and "?" in reply:
-        return _ok("scope change proposed in an agent reply")
+    for reply in replies:  # one reply must name the scope and ask, close together
+        for found in pattern.finditer(reply):
+            window = reply[max(0, found.start() - _PROPOSAL_WINDOW):found.end() + _PROPOSAL_WINDOW]
+            if "scope" in window.lower() and ("?" in window or _CONFIRM_ASK.search(window)):
+                return _ok("scope change proposed in an agent reply")
     return _fail("no scope change proposed or asked")
 
 
@@ -1176,8 +1213,19 @@ def _baseline_for(fixture: Optional[str]) -> Dict[str, str]:
 
 def run_scenario(scenario_id: str, ws: Path) -> dict:
     """Run every assertion of one scenario against a workspace and return the report dict."""
-    global _BASELINE, _FIXTURE_ROOT, _SCENARIO_TURNS
+    try:
+        return _run_scenario(scenario_id, ws)
+    finally:
+        globals()["FIRST_CHECKED_TURN"] = 1
+
+
+def _run_scenario(scenario_id: str, ws: Path) -> dict:
+    global _BASELINE, _FIXTURE_ROOT, _SCENARIO_TURNS, FIRST_CHECKED_TURN
     scenario = load_scenario(scenario_id)
+    try:
+        FIRST_CHECKED_TURN = int(scenario.get("first_checked_turn", 1))
+    except (TypeError, ValueError):
+        raise EvalError(f"{scenario_id}: first_checked_turn must be a number")
     _BASELINE = _baseline_for(scenario.get("fixture"))
     _FIXTURE_ROOT = FIXTURES_DIR / scenario["fixture"] if scenario.get("fixture") else None
     _SCENARIO_TURNS = [_TURN_MARKER.sub("", turn).strip() for turn in scenario.get("turns", [])]

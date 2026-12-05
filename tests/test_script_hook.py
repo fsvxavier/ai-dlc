@@ -32,6 +32,18 @@ class RedactValues(unittest.TestCase):
         self.assertEqual(redact('set TOKEN="tok-test-9f3a-hardcoded" now'), 'set TOKEN="[REDACTED]" now')
         self.assertEqual(redact("client_secret = s3cr3t-value"), "client_secret = [REDACTED]")
 
+    def test_underscore_joined_secret_names_are_masked(self):
+        self.assertEqual(redact("API_TOKEN = 'tok-test-9f3a-hardcoded'"), "API_TOKEN = '[REDACTED]'")
+        self.assertEqual(redact("SECRET_KEY=abc123xyz"), "SECRET_KEY=[REDACTED]")
+        self.assertEqual(redact("db_password: hunter2"), "db_password: [REDACTED]")
+        self.assertEqual(redact("DB_PASSWORD=hunter2 for the job"), "DB_PASSWORD=[REDACTED] for the job")
+        self.assertEqual(redact("client_secret_key = s3cr3t-value"), "client_secret_key = [REDACTED]")
+
+    def test_ordinary_words_with_token_or_secret_in_them_are_kept(self):
+        self.assertEqual(redact("my_token_count: 5"), "my_token_count: 5")
+        self.assertEqual(redact("tokenizer = fast"), "tokenizer = fast")
+        self.assertEqual(redact("xpassword: is not a key here"), "xpassword: is not a key here")
+
     def test_password_phrase_with_secret_looking_value(self):
         self.assertEqual(redact("my password is hunter2"), "my password is [REDACTED]")
         self.assertEqual(redact("the token is correcthorsebatterystaple"), "the token is [REDACTED]")

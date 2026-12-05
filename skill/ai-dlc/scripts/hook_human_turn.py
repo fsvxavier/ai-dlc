@@ -27,7 +27,7 @@ REDACTED = "[REDACTED]"
 _PRIVATE_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S)
 _URL_PASSWORD = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:)([^\s@/]+)(?=@)")
 _KEY_VALUE = re.compile(
-    r"(?i)(\b(?:passwords?|passwd|pwd|passphrase|secrets?|tokens?|api[_ -]?keys?|access[_ -]?keys?|"
+    r"(?i)((?<![A-Za-z0-9])(?:passwords?|passwd|pwd|passphrase|secrets?|tokens?|api[_ -]?keys?|access[_ -]?keys?|"
     r"secret[_ -]?keys?|private[_ -]?keys?|client[_ -]?secrets?|auth[_ -]?tokens?|credentials?)\s*[:=]\s*[\"'`]?)"
     r"([^\s\"'`,;]+)"
 )

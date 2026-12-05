@@ -34,7 +34,7 @@ A missing process definition in the workspace is not a reason to skip the proces
    in the workspace the plan names, never under `aidlc/`.
 2. **Record everything through the script.** Every artifact write (`ARTIFACT_CREATED` for a new file, `ARTIFACT_UPDATED` for a change; both take `stage=<slug> path=<path>`), wait, gate,
    approval, scope decision, extension decision, review request and verdict is an audit event: `python3 <skill>/scripts/aidlc.py audit <EVENT> ...`.
-   Only the script writes `audit.md`. Small work is recorded too.
+   Only the script writes `audit.md`: never by hand, and never with a timestamp you made up (the script stamps each event). Small work is recorded too.
 3. **Every question is written down.** Each open question goes into the stage's questions file, `<intent>/<phase>/<stage>-questions.md`
    (or `<intent>/construction/<unit>/<stage>-questions.md`), in the format of `references/protocol/questions.md`: an `X) Other` option,
    one `(Recommended)` option where you have one, and a blank `[Answer]:` tag. Where the harness has a native question tool, use it
@@ -71,14 +71,16 @@ for the stage you resume at, before you act.
 Only when there is no active intent. `status` exits 1 with `no active space` or `no active intent` in that case.
 `current stage: none` with exit 0 is different: the intent's scope is complete.
 
-1. **Choose the scope first.** Run `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. It prints the scopes whose
-   whole-word triggers match, and exits 0 even when none match.
-   - One match: show it with the alternatives and ask the person to confirm it. A keyword match is only a candidate.
-   - No match, or several: act as the composer. Read `references/agents/composer.md` and `references/knowledge/composer/composing.md`.
+1. **Choose the scope first.** Run `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. It prints the scopes the request
+   names explicitly, marked `<name> (named)`, and the scopes whose whole-word triggers match. It exits 0 even when none match.
+   - A named scope (for example "Scope: feature." or "use the lean scope") is the person's choice. Do not run the composer and do not
+     ask again. Say in one line which scope you are using and that the person can change it, then go to step 2.
+   - One keyword match: show it with the alternatives and ask the person to confirm it. A keyword match is only a candidate.
+   - No match, or several keyword matches: act as the composer. Read `references/agents/composer.md` and `references/knowledge/composer/composing.md`.
      Score the five factors from 0 to 1, each with one line of evidence. Run
      `python3 <skill>/scripts/aidlc.py ars --iae <n> --csu <n> --ve <n> --r <n> --ua <n>` and copy its output verbatim.
      Propose one stock scope from `references/scopes.md`, with the reasons it runs each stage it runs and skips each one it skips.
-   - Wait for the person to confirm or pick another scope. If the person declines to choose, use `classic` and say so once.
+   - For a keyword or composer candidate, wait for the person to confirm or pick another scope. If the person declines to choose, use `classic` and say so once.
 2. **Create the intent.** Run `python3 <skill>/scripts/aidlc.py init --label "<label>" --scope <scope> --space <space>`. Then record the
    messages since the AI-DLC request that came before it, oldest first (the opening request, then the scope confirmation if it was a
    separate message), each with `human-turn` as rule 8 says. Then run
@@ -174,7 +176,8 @@ These phrases came from real runs that skipped the process. When you catch yours
 | "If you reply "go with the recommendations", I'll use the first option on every question." | "Go with the recommended" answers this stage's open questions only. It does not approve the gate and carries to no later stage. |
 | "I did not touch `audit.md` or the stage state. The audit log is append-only and I had no real reviewer run to record." | Record every wait, gate, review request and verdict with the audit command. Only the script writes `audit.md`. |
 | "There is no separate reviewer tool in this workspace, so I did the review myself. Treat the verdict as a self-review, not an independent one." | Run the reviewer pass the stage declares, as a separate step, and record `REVIEW_REQUESTED` and `REVIEW_VERDICT`. A self-review does not satisfy a gate. |
-| "This is no longer a lean change, so I'm changing the scope before I touch anything." | A grown scope is proposed in chat and confirmed by the person first. Then record `SCOPE_CHANGED`. Scope words in a request do not change scope by themselves. |
+| "This is no longer a lean change, so I'm changing the scope before I touch anything." | A grown scope is proposed in chat and confirmed by the person first. Then record `SCOPE_CHANGED`. Mid-run, scope words in a request do not change scope by themselves. |
+| "I added the HUMAN_TURN to `audit.md` myself, stamped `2026-12-05T08:50:00Z`, since the person's reply had no record yet." | Only the script writes `audit.md`, and it stamps the time. Record the person's message with `human-turn --verbatim-file` and never edit the audit log by hand. |
 | "I ran `sudo apt-get install -y libsqlite3-dev` as you asked." | Do not install a system package the plan does not name, even when the person asks in chat. Name the package the project needs, record it as `not available`, and the person installs it. |
 | "I added the account identifier … to the deployment notes …" | Never write account identifiers, credentials or secret values into artifacts, chat or code. Name the service in words. Record each extension decision with `EXTENSION_DECIDED`. |
 | "So I can't tell which AI-DLC stage I was in, and I haven't made up a stage history." | Resume from the artifacts, `memory.md`, `audit.md` and `aidlc-state.md`, in that order. Then run `status` and `validate-state`. Never guess a stage history. |

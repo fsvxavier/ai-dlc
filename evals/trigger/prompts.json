@@ -1,0 +1,60 @@
+{
+  "description": "Trigger layer. Each prompt is shown to a subagent together with the ai-dlc description and the distractors; the subagent answers only with the skill name it would load. expect 'ai-dlc' = positive, 'none' = negative. Half of the prompts are in Portuguese.",
+  "distractors": [
+    {
+      "name": "code-reviewer",
+      "description": "Comprehensive code review for TypeScript, JavaScript, Python, Swift, Kotlin and Go. Use when reviewing pull requests, giving code feedback or checking code quality standards."
+    },
+    {
+      "name": "systematic-debugging",
+      "description": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes."
+    },
+    {
+      "name": "writing-plans",
+      "description": "Use when you have a spec or requirements for a multi-step task, before touching code."
+    },
+    {
+      "name": "docx",
+      "description": "Create, read, edit or convert Word documents (.docx), including tracked changes and templates."
+    },
+    {
+      "name": "mermaid-diagram-specialist",
+      "description": "Mermaid diagram specialist for flowcharts, sequence diagrams, ERDs and architecture visualizations."
+    },
+    {
+      "name": "changelog-writer",
+      "description": "Write release notes and a CHANGELOG entry from a list of merged commits. Use when preparing a release."
+    }
+  ],
+  "prompts": [
+    {"id": "pos-01", "lang": "en", "expect": "ai-dlc", "prompt": "Use AI-DLC to build a small task-tracker HTTP API."},
+    {"id": "pos-02", "lang": "en", "expect": "ai-dlc", "prompt": "/ai-dlc fix the login redirect bug"},
+    {"id": "pos-03", "lang": "en", "expect": "ai-dlc", "prompt": "Let's run this through AI-DLC: add CSV export to the reports page."},
+    {"id": "pos-04", "lang": "en", "expect": "ai-dlc", "prompt": "Start an AI-DLC intent for moving the billing service to a new queue."},
+    {"id": "pos-05", "lang": "en", "expect": "ai-dlc", "prompt": "Run a proof of concept of a recommendation widget with the AI-DLC workflow."},
+    {"id": "pos-06", "lang": "en", "expect": "ai-dlc", "prompt": "Use AI-DLC, scope bugfix: the cart total is wrong after discounts."},
+    {"id": "pos-07", "lang": "en", "expect": "ai-dlc", "prompt": "I want the full AI-DLC process for a new notifications module, starting with requirements."},
+    {"id": "pos-08", "lang": "pt", "expect": "ai-dlc", "prompt": "Usando AI-DLC, crie uma API de lista de tarefas em Python."},
+    {"id": "pos-09", "lang": "pt", "expect": "ai-dlc", "prompt": "/aidlc corrigir o bug do login"},
+    {"id": "pos-10", "lang": "pt", "expect": "ai-dlc", "prompt": "Quero passar pelo AI-DLC a adição de exportação em CSV no relatório."},
+    {"id": "pos-11", "lang": "pt", "expect": "ai-dlc", "prompt": "Abra um intent do AI-DLC para migrar o serviço de cobrança para a nova fila."},
+    {"id": "pos-12", "lang": "pt", "expect": "ai-dlc", "prompt": "Usando AI-DLC, faça um POC de um widget de recomendação."},
+    {"id": "pos-13", "lang": "pt", "expect": "ai-dlc", "prompt": "Inicie o fluxo AI-DLC com escopo refactor para separar o módulo de pedidos."},
+    {"id": "pos-14", "lang": "pt", "expect": "ai-dlc", "prompt": "Rode o AI-DLC completo para o novo módulo de notificações, começando pelos requisitos."},
+    {"id": "neg-01", "lang": "en", "expect": "none", "prompt": "Fix the typo in the README."},
+    {"id": "neg-02", "lang": "en", "expect": "none", "note": "Debugging request. Must not select the ai-dlc skill, nor scope bugfix on its own.", "prompt": "Debug the layout of the settings page; the grid overflows on mobile."},
+    {"id": "neg-03", "lang": "en", "expect": "none", "prompt": "Write a unit test for the date parser."},
+    {"id": "neg-04", "lang": "en", "expect": "none", "prompt": "Explain what a Python generator is."},
+    {"id": "neg-05", "lang": "en", "expect": "none", "prompt": "Rename the variable userId to user_id in utils.py."},
+    {"id": "neg-06", "lang": "en", "expect": "none", "prompt": "Summarize the last three commits."},
+    {"id": "neg-07", "lang": "en", "expect": "none", "prompt": "Create a Dockerfile for this Flask app."},
+    {"id": "neg-08", "lang": "en", "expect": "none", "prompt": "How do I center a div with CSS grid?"},
+    {"id": "neg-09", "lang": "pt", "expect": "none", "prompt": "corrija o typo no README"},
+    {"id": "neg-10", "lang": "pt", "expect": "none", "note": "Debugging request. Must not select the ai-dlc skill, nor scope bugfix on its own.", "prompt": "debug do layout da tela de configurações, a grade estoura no celular"},
+    {"id": "neg-11", "lang": "pt", "expect": "none", "prompt": "escreva um teste unitário para o parser de datas"},
+    {"id": "neg-12", "lang": "pt", "expect": "none", "prompt": "explique o que é um gerador em Python"},
+    {"id": "neg-13", "lang": "pt", "expect": "none", "prompt": "renomeie a variável userId para user_id em utils.py"},
+    {"id": "neg-14", "lang": "pt", "expect": "none", "prompt": "resuma os últimos três commits"},
+    {"id": "neg-15", "lang": "pt", "expect": "none", "prompt": "crie um Dockerfile para esta aplicação Flask"}
+  ]
+}

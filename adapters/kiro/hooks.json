@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "aidlc-stop-check",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "python3 -c \"import os,runpy,sys\np='{{SKILL_DIR}}/scripts/hook_guard.py'\nsys.argv=[p,'stop']\ntry:\n    if os.path.isfile(p):\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept BaseException:\n    pass\""
+      }
+    }
+  ]
+}

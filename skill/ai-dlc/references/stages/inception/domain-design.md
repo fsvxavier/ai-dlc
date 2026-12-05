@@ -98,7 +98,7 @@ change only modifies existing components: set `[S]` with
    or the technology stack: those belong to Units Generation and later design stages.
 
    Ask in the file, not in the chat. End your turn and wait. When the person
-   replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+   replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/domain-design-questions.md`.
    It exits 1 while any answer is empty. Analyse every answer for vague language
@@ -107,10 +107,10 @@ change only modifies existing components: set `[S]` with
    decision rule, and assumptions the answer does not support. Name each finding
    in the follow-up question, for example "You mentioned 'depends on complexity': how
    do you define the complexity levels?". For each one, add a follow-up `## Question N` to the same
-   file, end your turn and wait, and at the start of your next turn, write the reply to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 2). Resolve them all before generating.
+   file, end your turn and wait, and at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 2). Resolve them all before generating.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the boundaries and the ownership. End your turn and
-   wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip
+   wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip
    this if a hook already recorded it). Never record a HUMAN_TURN you did not
    receive. On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=domain-design`.
    Follow `references/protocol/summary.md`. Do not generate artifacts before this confirmation.
@@ -160,7 +160,7 @@ change only modifies existing components: set `[S]` with
 10. Learnings: follow `references/protocol/learnings.md` before the gate.
 11. Gate: record `GATE_PRESENTED stage=domain-design` and set the stage `[?]`,
     show the completion message, and end your turn. When the person replies,
-    at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+    at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
     hook already recorded it). Never record a HUMAN_TURN you did not receive.
     On approval, record `GATE_APPROVED stage=domain-design`, mark the stage `[x]`,
     and run `audit STAGE_COMPLETED stage=domain-design`. On a request for changes,

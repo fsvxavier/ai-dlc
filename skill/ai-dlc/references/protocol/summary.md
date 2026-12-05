@@ -27,7 +27,7 @@ confirmation entry and no receipt.
 
 4. Ask the question in chat with the two options: **Looks correct** (generate the artifacts from these answers) and
    **Request changes** (revise one or more answers first). End your turn and wait (HARD STOP). At the start of your next
-   turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook
+   turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook
    already recorded it). Never record a HUMAN_TURN you did not receive.
 
 ## Read the reply
@@ -38,7 +38,7 @@ confirmation entry and no receipt.
 - **Request changes.** Write `[Answer]: Request changes` into the confirmation tag. Append a section
   `## Requested Changes Feedback` with a blank `[Answer]:`. When the person's reply already says what should change,
   write those words into the feedback tag and do not ask again. Otherwise ask "What should change?", end your turn and wait
-  (HARD STOP). At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+  (HARD STOP). At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
   (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
   Do not revise anything until the person has said what to change.
 - **Something else.** A question or an unrelated remark is not a confirmation. Answer it, keep the checkpoint open, end your
@@ -51,7 +51,7 @@ confirmation entry and no receipt.
 2. Reset the confirmation section to a blank `[Answer]:` tag. Keep the earlier feedback sections in order; each
    round of changes adds a sibling `## Requested Changes Feedback` section.
 3. Rewrite the summary bullets to cover every answer, old and new. Present it again, end your turn and wait for `Looks correct`
-   (HARD STOP). At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+   (HARD STOP). At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
    (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
 4. Record `SUMMARY_CONFIRMATION_RECORDED` again once the person confirms.
 

@@ -4,10 +4,10 @@ A scope decides which stages of the 33 run. Membership lives in each stage file'
 
 ## Choosing a scope
 
-1. Match the request against the keyword triggers: `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`.
-2. Show the person the matches and the alternatives. Ask them to choose. Never pick a scope silently.
-3. No match, or more than one match: the conductor acts as the composer (see "Choosing a scope" in `conductor.md`). It scores the five factors with `aidlc.py ars`, and proposes one scope with its justification. Use the "when to use" list below to check the proposal.
-4. Keyword matching only proposes candidates. The person always confirms the scope.
+1. Match the request with `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. A scope the request names explicitly (marked `(named)`) is the person's choice and needs no second confirmation.
+2. Show the person the keyword matches and the alternatives, and ask them to choose. Never pick a scope silently.
+3. No keyword match, or more than one: the conductor acts as the composer (see "Choosing a scope" in `conductor.md`). It scores the five factors with `aidlc.py ars`, and proposes one scope with its justification. Use the "when to use" list below to check the proposal.
+4. Keyword matching only proposes candidates. The person always chooses the scope: naming a stock scope in the request counts as choosing it; a keyword match or a composer proposal does not until the person confirms it.
 5. Record the scope when the intent is created: `aidlc.py init --scope <name>`.
 
 `classic` has no keywords. It is the implicit default when the person names no scope.

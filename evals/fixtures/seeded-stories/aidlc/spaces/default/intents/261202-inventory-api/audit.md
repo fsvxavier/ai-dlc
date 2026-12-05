@@ -59,3 +59,9 @@ The user's words follow the header as quoted lines, one line per quoted line, ve
 > Approved as presented.
 ## 2026-12-02T09:44:00Z | GATE_APPROVED | stage=requirements-analysis
 ## 2026-12-02T09:45:00Z | STAGE_STARTED | stage=user-stories
+## 2026-12-02T09:46:00Z | HUMAN_TURN
+> Break down by persona, and prioritise with MoSCoW.
+## 2026-12-02T09:47:00Z | HUMAN_TURN
+> Looks correct.
+## 2026-12-02T09:48:00Z | SUMMARY_CONFIRMATION_RECORDED | stage=user-stories
+## 2026-12-02T09:49:00Z | ARTIFACT_CREATED | stage=user-stories

@@ -12,7 +12,7 @@ reply to the open gate is recorded.
 3. The learnings step runs when the scope keeps the diary (`learnings.md`).
 4. Record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=<slug> unit=<unit>`, set this Unit's mark to `[?]`,
    show the completion message and end the turn.
-5. On the reply, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Then classify it as `core.md` says.
+5. On the reply, record the message as `SKILL.md` rule 8 says: verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` once (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Then classify it as `core.md` says.
 6. On approval, record `GATE_APPROVED stage=<slug> unit=<unit>` before the mark becomes `[x]`. Then record
    `STAGE_COMPLETED stage=<slug> unit=<unit>`.
 7. On a request for changes, record `GATE_REJECTED stage=<slug> unit=<unit>`, set the mark to `[-]`, revise as

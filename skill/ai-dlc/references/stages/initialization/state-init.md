@@ -67,7 +67,7 @@ Always, after workspace-detection. It has no approval gate and no skip rule.
      test infrastructure) from workspace-detection, and the start time from
      `python3 <skill>/scripts/aidlc.py now`.
    - `Scope Configuration`: `Scope` and `Depth`.
-   - `Stage Progress`: one line per stage the scope lists, as `- [ ] <slug>`.
+   - `Stage Progress`: one line per stage in the stage table, in order: `- [ ] <slug>` for each stage the scope lists, and `- [S] <slug>` for each stage it does not list.
      Read the scope's column in `python3 <skill>/scripts/aidlc.py table`. Mark
      `workspace-scaffold` and `workspace-detection` as `[x]`, and `state-init`
      as `[-]`; it becomes `[x]` in step 6.

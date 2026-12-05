@@ -170,6 +170,77 @@ class TestKeywordMatching(unittest.TestCase):
         self.assertEqual(proc.stdout, "")
 
 
+class TestNamedScope(unittest.TestCase):
+    """A scope the person names explicitly ("Scope: feature.", "use the lean scope") is their choice."""
+
+    def test_scope_colon_name_is_named(self):
+        self.assertEqual(aidlc.match_named_scopes("Scope: feature. Add CSV export.", SKILL_DIR), ["feature"])
+
+    def test_label_name_is_named_case_insensitively(self):
+        self.assertEqual(aidlc.match_named_scopes("SCOPE: Security-Patch for the login form", SKILL_DIR),
+                         ["security-patch"])
+
+    def test_label_without_a_colon_is_not_named(self):
+        self.assertEqual(aidlc.match_named_scopes("scope Security-Patch for the login form", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("Scope feature creep is a risk.", SKILL_DIR), [])
+
+    def test_label_at_the_start_of_a_later_sentence_or_line_is_named(self):
+        self.assertEqual(aidlc.match_named_scopes("Add CSV export. Scope: feature", SKILL_DIR), ["feature"])
+        self.assertEqual(aidlc.match_named_scopes("Context first\nScope: lean", SKILL_DIR), ["lean"])
+
+    def test_use_the_name_scope_is_named(self):
+        self.assertEqual(aidlc.match_named_scopes("Please use the lean scope for this.", SKILL_DIR), ["lean"])
+        self.assertEqual(aidlc.match_named_scopes("use the lean scope", SKILL_DIR), ["lean"])
+
+    def test_negated_use_is_not_named(self):
+        self.assertEqual(aidlc.match_named_scopes("Don't use the lean scope for this", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("Do not use the lean scope", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("I do not want to use the lean scope", SKILL_DIR), [])
+
+    def test_question_or_alternative_is_not_named(self):
+        self.assertEqual(aidlc.match_named_scopes("Scope: lean or feature?", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("Scope: feature or lean", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("Use the lean scope or feature?", SKILL_DIR), [])
+
+    def test_out_of_scope_and_scope_inside_a_phrase_are_not_named(self):
+        self.assertEqual(aidlc.match_named_scopes("out of scope: infra changes are excluded", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("Add a scope feature to the OAuth tokens", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("Widen the token scope classic users get", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("the feature scope is too big", SKILL_DIR), [])
+
+    def test_two_named_scopes_name_neither(self):
+        self.assertEqual(aidlc.match_named_scopes("Scope: feature. Use the lean scope instead.", SKILL_DIR), [])
+
+    def test_unknown_or_partial_names_are_not_named(self):
+        self.assertEqual(aidlc.match_named_scopes("Scope: banana", SKILL_DIR), [])
+        self.assertEqual(aidlc.match_named_scopes("Scope: featurex", SKILL_DIR), [])
+
+    def test_cli_marks_a_named_scope(self):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "scope-match", "Scope: feature. Add CSV export.",
+             "--skill-dir", str(SKILL_DIR)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.split("\n"), ["feature (named)", ""])
+
+    def test_cli_prints_a_named_scope_once_even_when_keywords_also_match(self):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "scope-match", "Scope: bugfix. Fix a bug in the export.",
+             "--skill-dir", str(SKILL_DIR)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.split("\n"), ["bugfix (named)", ""])
+
+    def test_cli_keyword_only_match_is_not_marked(self):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "scope-match", "fix a bug", "--skill-dir", str(SKILL_DIR)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.stdout.split("\n"), ["bugfix", ""])
+
+
 class TestStageTable(unittest.TestCase):
     def test_stage_table_up_to_date(self):
         proc = subprocess.run(

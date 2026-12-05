@@ -48,12 +48,16 @@ When there is a correction to ask about, add it to the stage's questions file as
 - C) No
 - X) Other (please specify)
 
-Ask it before the gate, end your turn and wait (HARD STOP). At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
+Ask it before the gate, end your turn and wait (HARD STOP). At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
 
 ## Conflict check
 
 Before a learning is kept, compare it with the space's organisation rules in `aidlc/spaces/<space>/memory/org.md`. A narrower rule that
 contradicts broader policy is not kept. Tell the person which rule it conflicts with, and keep it out.
+
+A new learning may also contradict an earlier one: a diary entry, or a line already in the project or team memory. Reconcile the two
+before the gate step, not after it. Ask the person which one holds, as a question in the stage's questions file, and keep only the rule
+they confirm. Do not record both as kept, and do not say you did not reconcile them.
 
 ## Where it goes
 

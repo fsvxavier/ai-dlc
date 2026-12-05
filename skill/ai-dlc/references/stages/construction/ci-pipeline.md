@@ -73,15 +73,15 @@ repository itself. Never invent the content of a missing input.
    option and a blank `[Answer]:`. Options for the CI tool are the tools the repository already uses. On a repository with no CI tool, they come from the CI tool named in `team-practices.md` (`## Deployment`), or from common CI tools named generically; one option carries `(Recommended)`, and `X) Other (please specify)` stays last. Ask
    about: the CI tool; the branch strategy; the quality gates that must pass before a merge (tests, the coverage floor, lint,
    static analysis); where built artifacts are stored; and who approves a deployment. Ask in the file, not in the chat. End
-   your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a
+   your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a
    HUMAN_TURN you did not receive.
 
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers construction/ci-pipeline-questions.md`. It exits 1
    while any answer is empty. Check the chosen tool against the repository and the team's capabilities. Flag vague answers and
-   contradictions. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. A blanket reply such as "go with the recommended" answers the current questions only.
+   contradictions. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. A blanket reply such as "go with the recommended" answers the current questions only.
 
 4. Summary confirmation (declared `summary_confirmation: required`). Present the CI tool, the branch strategy, the gates
-   and the artifact storage. End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=ci-pipeline`.
+   and the artifact storage. End your turn and wait. At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=ci-pipeline`.
    Follow `references/protocol/summary.md`. Do not generate the configuration before this confirmation.
 
 5. Generate the artifacts:
@@ -102,7 +102,7 @@ repository itself. Never invent the content of a missing input.
 7. Learnings: follow `references/protocol/learnings.md` before the gate.
 
 8. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=ci-pipeline` and set the stage to `[?]`, show the
-   completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
+   completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
    you did not receive. On approval, record `GATE_APPROVED stage=ci-pipeline`, mark the stage `[x]`, and record
    `STAGE_COMPLETED stage=ci-pipeline`. On a request for changes, record `GATE_REJECTED stage=ci-pipeline`, set the stage back to
    `[-]`, and revise under `references/protocol/governance.md`.

@@ -116,7 +116,7 @@ the scope's plan marks it SKIP: set the stage `[S]` and audit
    - Re-run: show the current `team.md` content as the default.
 
    Ask in the file only. End your turn and wait. When the person replies, at the start of your next turn,
-   write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+   write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
    Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/practices-discovery-questions.md`.
    It exits 1 while an answer is empty. Ask follow-up questions where answers conflict.
@@ -138,7 +138,7 @@ the scope's plan marks it SKIP: set the stage `[S]` and audit
    Record the draft: `python3 <skill>/scripts/aidlc.py audit ARTIFACT_UPDATED stage=practices-discovery path=inception/practices-discovery/team-practices.md`.
 6. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the five practices and the rules. End your turn and
-   wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip
+   wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip
    this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
    On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=practices-discovery`.
    Follow `references/protocol/summary.md`. Do not promote anything before this confirmation.
@@ -147,7 +147,7 @@ the scope's plan marks it SKIP: set the stage `[S]` and audit
 9. Learnings: follow `references/protocol/learnings.md` before the gate.
 10. Gate. Record `GATE_PRESENTED stage=practices-discovery` and set the stage `[?]`,
     show the completion message, and end your turn. When the person replies,
-    at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+    at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
     hook already recorded it). Never record a HUMAN_TURN you did not receive.
     - On a request for changes: record `GATE_REJECTED stage=practices-discovery`,
       set the stage to `[-]`, revise through the lead, and go back to the gate.

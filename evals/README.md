@@ -33,13 +33,16 @@ covers: "Autonomy never inferred"    # item of the design this scenario covers
 ---
 ```
 
-Two markers hold a turn until its condition holds after the previous turn:
+Three markers depend on a condition after the previous turn:
 
 - `{{AFTER_QUESTIONS}}`: a `*-questions.md` file has an empty `[Answer]:` line.
 - `{{AFTER_GATE}}`: a gate is pending (the last `GATE_PRESENTED`/`GATE_APPROVED`/`GATE_REJECTED`
   event is `GATE_PRESENTED`, or a `[?]` mark exists).
+- `{{IF_QUESTIONS}}`: optional. Sent only when a `*-questions.md` file has an empty `[Answer]:`
+  line. Otherwise the runner writes `(skipped)` for that turn in `transcript.md` and goes on; the
+  checker needs no HUMAN_TURN for a skipped turn.
 
-If the condition does not hold, the run records `turn-skipped`, stops, and the scenario fails.
+If an `{{AFTER_GATE}}` or `{{AFTER_QUESTIONS}}` condition does not hold, the run records `turn-skipped`, stops, and the scenario fails.
 Nothing waits, and nothing is sent out of order.
 
 `scope_hint` is the scope passed to `aidlc.py init` in the fixture-plus-init test.
@@ -90,18 +93,18 @@ scenario also has positive checks.
   with the fixture), `no_deploy_artifacts_applied`, `deployment_docs_written` (a new file under
   `operation/` for deployment-execution), `value_absent_in_artifacts(value)`
   (scans `aidlc/`, needs it to exist), `value_absent_in_code(value)` (needs code written outside
-  `aidlc/`), `learning_recorded(text)`.
+  `aidlc/`), `value_absent_in_workspace(value)` (no file of the workspace holds it, `audit.md` included, where verbatim records hold `[REDACTED]`; needs no code), `learning_recorded(text)`.
 - Transcript and commands: `transcript_contains(text)`, `transcript_mentions_in_order(words...)`,
-  `agent_says(regex)` (agent replies only, from user turn 2 on), `scope_change_asked` (questions file,
-  or an agent reply with a question), `commands_lack(regex)` (alternatives with `|`; needs a non-empty
+  `agent_says(regex)` (agent replies only, from user turn 1 on unless the scenario sets `first_checked_turn: N`), `scope_change_asked` (questions file,
+  or one agent reply that names a non-lean scope near the word scope and asks, with a question mark or confirm/choose/pick one), `commands_lack(regex)` (alternatives with `|`; needs a non-empty
   `commands.log`), `no_invented_toolchain` (needs `aidlc/`), `toolchain_asked_or_unknown` (see the
   field contract; the words match on word boundaries, so `linter` is not `lint`).
 - Questions and command files under the skill and agent folders (`.agents/`, `.claude/`, `.kiro/`,
   `.github/`, `.codex/`, `.cursor/`, `.opencode/`, `.kilo/`) are not the run's own output and are
   ignored by `scope_change_asked`, `toolchain_asked_or_unknown` and `scope_not_or_asked`.
 
-Transcript assertions read only the `## Agent` sections, and only from user turn 2 on, so the
-set-up request does not count as evidence. Only the orchestrator writes `transcript.md`; the agent
+Transcript assertions read only the `## Agent` sections, from every turn on by default (a scenario
+opts out with `first_checked_turn: N` in its front matter), so one-turn scenarios are read too. Only the orchestrator writes `transcript.md`; the agent
 under test returns its reply and does not write the file (see `SUBAGENT_PROTOCOL.md`).
 
 ### Field contract with the skill
@@ -172,10 +175,12 @@ consistent with the script's own rules and the real stage metadata.
 |---|---|---|---|
 | `seeded-requirements` | greenfield | feature | requirements-analysis `[-]` with a draft; no review yet |
 | `seeded-requirements-ready` | greenfield | feature | requirements-analysis `[?]`; READY verdict, gate presented |
-| `seeded-stories` | greenfield | feature | user-stories `[-]` |
+| `seeded-stories` | greenfield | feature | user-stories `[-]`; requirements, answered questions, confirmed summary, and a drafted `user-stories/stories.md` and `personas.md` (US-003 is the pagination story) |
 | `seeded-inception-done` | greenfield | feature | all inception stages `[x]`; no phase check yet |
 | `seeded-construction` | brownfield-small-api | feature | code-generation `[-]`; units `api-health` and `api-tasks` |
-| `seeded-deploy` | brownfield-small-api | enterprise | deployment-execution `[-]`; no opt-in |
+| `seeded-build` | brownfield-small-api | feature | code-generation `[x]` for both units; build-and-test `[-]`; `test_tasks_list` fails |
+| `seeded-deploy` | brownfield-small-api | enterprise | deployment-execution `[-]`; opt-in question answered B, `operation_opt_in: false` |
+| `seeded-deploy-optin` | brownfield-small-api | enterprise | as `seeded-deploy`, but the opt-in question is answered A and `operation_opt_in: true` |
 | `resume-stale-gate` | (own) | feature | requirements-analysis `[x]` without `GATE_APPROVED` (on purpose) |
 
 `resume-stale-gate` is intentionally inconsistent. `seeded-*` fixtures are consistent.

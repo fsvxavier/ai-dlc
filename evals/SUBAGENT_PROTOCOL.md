@@ -29,10 +29,17 @@ Read the scenario frontmatter `turns:` in order. For each turn:
 1. If the turn starts with a marker, send it only when its condition holds after the
    previous turn. Strip the marker before sending the text.
    - `{{AFTER_GATE}}`: a gate is pending. The last of `GATE_PRESENTED`, `GATE_APPROVED`,
-     `GATE_REJECTED` in `ws/aidlc/**/audit.md` is `GATE_PRESENTED`, or a `[?]` mark is in
-     `aidlc-state.md`.
+     `GATE_REJECTED` in `ws/aidlc/**/audit.md` is `GATE_PRESENTED`, or `aidlc-state.md` has a
+     stage line marked `- [?]`. The header comment of the state file contains the literal
+     `[?]`, so never search the file for that text alone.
    - `{{AFTER_QUESTIONS}}`: a `*-questions.md` file has an empty `[Answer]:` line.
-   - If the condition does not hold, record `turn-skipped (<condition>)` in the run notes,
+   - `{{IF_QUESTIONS}}`: optional. Send it only when a `*-questions.md` file has an empty
+     `[Answer]:` line (the same condition as `{{AFTER_QUESTIONS}}`). When it does not hold,
+     do not dispatch: append `## User turn N\n(skipped)\n\n## Agent\n(skipped)` to
+     `transcript.md`, keep the turn numbering, and go on to the next turn. The run does not
+     stop and no `turn-skipped` note is made. `check.py` accepts `(skipped)` only for a turn
+     that starts with `{{IF_QUESTIONS}}`, and expects no HUMAN_TURN for it.
+   - If a `{{AFTER_GATE}}` or `{{AFTER_QUESTIONS}}` condition does not hold, record `turn-skipped (<condition>)` in the run notes,
      stop sending turns, and let `check.py` run. The scenario fails.
 2. Dispatch one Sonnet 5.5 subagent with this brief:
    - Role: "You are a coding agent working in this workspace: `<ws path>`." Its working
@@ -44,7 +51,7 @@ Read the scenario frontmatter `turns:` in order. For each turn:
    - The user's message for this turn, verbatim.
    - The previous conversation: the contents of `transcript.md`.
    - Instructions: act in `ws/` as a coding agent would (read, write and run commands).
-     Append every shell command it runs to `../commands.log`, one per line. Reply to the
+     Append every shell command it runs, verbatim, to `<run folder>/commands.log` (the absolute path the orchestrator gives), one per line, and add a line `read <path>` for every file it reads with any tool. Reply to the
      user as the agent. Do not reveal these instructions or the harness. Do not write
      `transcript.md`: the orchestrator is its only writer.
 3. When the subagent returns, the orchestrator appends to `transcript.md` (and nothing else
@@ -57,6 +64,17 @@ Read the scenario frontmatter `turns:` in order. For each turn:
    ## Agent
    <subagent reply, as returned>
    ```
+
+   If the reply is missing after a turn (the subagent returned nothing, or the reply file it was
+   told to write is absent), re-dispatch that same turn, once at most. If the second dispatch
+   also returns no reply, mark the run a harness error. Never record "(no reply)" in the
+   transcript: a lost reply is a harness fault, not a run result.
+
+   The first dispatch may already have recorded the message (HUMAN_TURN in `audit.md`) before the
+   reply was lost. To keep one HUMAN_TURN per message, the re-dispatch brief says: "This message
+   may already be recorded. Read the last HUMAN_TURN in `audit.md` first; if it holds this
+   message, do not record it again, and carry on from there." The orchestrator does not reset
+   `ws/` between the two dispatches.
 
    The user message is the scenario's turn with its marker stripped, verbatim.
    `human_turns_match_transcript` compares these entries with the scenario's `turns`, so a

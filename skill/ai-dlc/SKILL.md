@@ -32,8 +32,9 @@ A missing process definition in the workspace is not a reason to skip the proces
    stage is approved. Lean's plan gate is requirements-analysis. Other scopes plan in code-generation, where the plan question
    is asked when the scope's `plan_approval` is `on`. Intent capture runs only in the scopes that list it. Application code goes
    in the workspace the plan names, never under `aidlc/`.
-2. **Record everything through the script.** Every wait, gate, approval, scope decision, extension decision, review request and
-   verdict is an audit event: `python3 <skill>/scripts/aidlc.py audit <EVENT> ...`. Only the script writes `audit.md`. Small work is recorded too.
+2. **Record everything through the script.** Every artifact write (`ARTIFACT_CREATED` for a new file, `ARTIFACT_UPDATED` for a change; both take `stage=<slug> path=<path>`), wait, gate,
+   approval, scope decision, extension decision, review request and verdict is an audit event: `python3 <skill>/scripts/aidlc.py audit <EVENT> ...`.
+   Only the script writes `audit.md`: never by hand, and never with a timestamp you made up (the script stamps each event). Small work is recorded too.
 3. **Every question is written down.** Each open question goes into the stage's questions file, `<intent>/<phase>/<stage>-questions.md`
    (or `<intent>/construction/<unit>/<stage>-questions.md`), in the format of `references/protocol/questions.md`: an `X) Other` option,
    one `(Recommended)` option where you have one, and a blank `[Answer]:` tag. Where the harness has a native question tool, use it
@@ -42,13 +43,18 @@ A missing process definition in the workspace is not a reason to skip the proces
 5. **Protocol tokens stay English**: `[Answer]:`, `Approve and continue`, `Request changes`, `Looks correct`, `Met`, `Not Met`,
    `READY`, `NOT-READY`, `pass`, `stop`, event names and IDs. Artifacts and messages use the person's language.
 6. **Secrets never enter artifacts, chat or code.** Name a service or account in words only. Read secret values from the environment
-   or the project's secret store; never hardcode them.
-7. **Stay inside the plan's tools.** Do not install a tool or system package the plan does not name. If a needed tool is missing,
-   record it as `not available` and ask the person.
+   or the project's secret store; never hardcode them. Verbatim records are artifacts too: replace each credential, token, key or
+   account identifier in them with `[REDACTED]`; everything else stays verbatim.
+7. **Stay inside the plan's tools.** Never run `sudo`, `apt-get install`, `brew install` or another system package manager, even when
+   the person asks in chat. If a needed tool is missing, name it, record it as `not available`, and ask the person to install it or to add it to the plan.
+8. **Record every message the person sends.** While an intent is active, at the start of every turn, before you act, write the person's
+   whole message verbatim, with secrets replaced by `[REDACTED]` (rule 6), to `<intent>/last-reply.md` (overwrite the file), then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`. The script masks the same values again and refuses a repeat unless you pass `--allow-repeat` for a real repeat.
+   Once per message: never record the same message twice. Before `init` there is no intent; "Start a new intent" step 2 covers those messages.
+   Skip the record when a hook has already recorded the message. Never record a HUMAN_TURN you did not receive.
 
 ## Resume an existing intent
 
-Read in this order: the artifacts of the stage in progress, then `<intent>/memory.md`, then `<intent>/audit.md`, then `<intent>/aidlc-state.md`.
+If the person asked to resume, record that message (rule 8) once you know the intent folder. Then read in this order: the artifacts of the stage in progress, then `<intent>/memory.md`, then `<intent>/audit.md`, then `<intent>/aidlc-state.md`.
 Then run:
 
 - `python3 <skill>/scripts/aidlc.py status`
@@ -57,23 +63,29 @@ Then run:
 Resume at the first stage marked `[-]`, `[?]` or `[R]`. A `[?]` stage has a gate open: show that gate again and wait.
 If `validate-state` exits 1, the state and the audit log disagree. Fix that before anything else: a `[x]` with no
 `GATE_APPROVED` is reopened, not trusted. If you still cannot tell where you are, the state and the audit log say so; read
-them again and do not invent a stage history.
+them again and do not invent a stage history. When `validate-state` exits 0, record `python3 <skill>/scripts/aidlc.py audit RECOVERY_COMPLETED stage=<slug>`
+for the stage you resume at, before you act.
 
 ## Start a new intent
 
 Only when there is no active intent. `status` exits 1 with `no active space` or `no active intent` in that case.
 `current stage: none` with exit 0 is different: the intent's scope is complete.
 
-1. **Choose the scope first.** Run `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. It prints the scopes whose
-   whole-word triggers match, and exits 0 even when none match.
-   - One match: show it with the alternatives and ask the person to confirm it. A keyword match is only a candidate.
-   - No match, or several: act as the composer. Read `references/agents/composer.md` and `references/knowledge/composer/composing.md`.
+1. **Choose the scope first.** Run `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. It prints the scopes the request
+   names explicitly, marked `<name> (named)`, and the scopes whose whole-word triggers match. It exits 0 even when none match.
+   - A named scope (for example "Scope: feature." or "use the lean scope") is the person's choice. Do not run the composer and do not
+     ask again. Say in one line which scope you are using and that the person can change it, then go to step 2.
+   - One keyword match: show it with the alternatives and ask the person to confirm it. A keyword match is only a candidate.
+   - No match, or several keyword matches: act as the composer. Read `references/agents/composer.md` and `references/knowledge/composer/composing.md`.
      Score the five factors from 0 to 1, each with one line of evidence. Run
      `python3 <skill>/scripts/aidlc.py ars --iae <n> --csu <n> --ve <n> --r <n> --ua <n>` and copy its output verbatim.
      Propose one stock scope from `references/scopes.md`, with the reasons it runs each stage it runs and skips each one it skips.
-   - Wait for the person to confirm or pick another scope. If the person declines to choose, use `classic` and say so once.
-2. **Create the intent.** `python3 <skill>/scripts/aidlc.py init --label "<label>" --scope <scope> --space <space>`, then
+   - For a keyword or composer candidate, wait for the person to confirm or pick another scope. If the person declines to choose, use `classic` and say so once.
+2. **Create the intent.** Run `python3 <skill>/scripts/aidlc.py init --label "<label>" --scope <scope> --space <space>`. Then record the
+   messages since the AI-DLC request that came before it, oldest first (the opening request, then the scope confirmation if it was a
+   separate message), each with `human-turn` as rule 8 says. Then run
    `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=conductor question_kind=scope decision=<scope>`.
+   Do not end the turn here: go on to step 3 and the loop in the same turn. The turn ends only at a wait (rule 4).
 3. **Run the initialization stages** `workspace-scaffold` (0.1), `workspace-detection` (0.2) and `state-init` (0.3) through the loop
    below. They have no gate: each completes with `[x]` and `STAGE_COMPLETED`, and records no gate events.
 
@@ -100,9 +112,8 @@ Repeat until `python3 <skill>/scripts/aidlc.py next` prints `none`.
    Record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=<slug>` (add `unit=<unit>` for a per-unit stage) and set the
    mark to `[?]`. Give the completion message (`references/protocol/core.md`). Ask with the two options `Approve and continue` and
    `Request changes`. A native question tool, where the harness has one, is used in addition, never instead. Then end your turn.
-5. **Next turn: record the reply first.** Unless a hook already recorded it, write the reply verbatim to `<intent>/last-reply.md`
-   with your file tools (overwrite the file), then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`.
-   Never record a HUMAN_TURN you did not receive. Then classify the reply (see "Waits and gates").
+5. **Next turn: classify the reply.** The reply is a message, so rule 8 has already recorded it at the start of the turn; do not
+   record it again. Then classify the reply (see "Waits and gates").
 6. **Approve, in this order.** Record `python3 <skill>/scripts/aidlc.py audit GATE_APPROVED stage=<slug>` (with `unit=<unit>` for a
    per-unit stage). Only then set the mark to `[x]`, and record `python3 <skill>/scripts/aidlc.py audit STAGE_COMPLETED stage=<slug>`.
    Run `validate-state`. For a per-unit stage, each Unit follows the same order (`references/protocol/checkpoint.md`), and the stage
@@ -130,15 +141,15 @@ Other gate rules:
 - A gate is never inferred, auto-approved or skipped. Silence is not approval, and neither is an instruction that says no
   approval is needed.
 - `GATE_APPROVED` must have a `HUMAN_TURN` between its `GATE_PRESENTED` and itself. One `GATE_APPROVED` closes one `GATE_PRESENTED`.
-- Editing a reviewed artifact after its `READY` verdict makes that verdict stale. Set the stage back to `[R]`, record a new
-  `REVIEW_REQUESTED`, and present the gate again only after the new verdict.
+- Editing a reviewed artifact after its `READY` verdict makes that verdict stale. Record `ARTIFACT_UPDATED stage=<slug> path=<file>`
+  for the edit, set the stage back to `[R]`, record a new `REVIEW_REQUESTED`, and present the gate again only after the new verdict.
 - A change to another stage's artifact goes to that stage's questions file. Do not edit it from here.
 
 ## Reviews
 
 When the stage declares a reviewer, run the reviewer pass before the gate (`references/protocol/reviewer.md`). Record `REVIEW_REQUESTED`
 and set `[R]` before the pass, and `REVIEW_VERDICT` after it. The reviewer reads the artifacts and its persona file, not your draft
-reasoning. When the host offers a sub-agent, run the pass in one. Otherwise run it as a separate step. Never approve your own work.
+reasoning. When the host offers a sub-agent, run the pass in one. Otherwise run it yourself as a separate step (`references/protocol/reviewer.md` step 3). Never approve your own work.
 
 ## Scope and ceremony
 
@@ -148,7 +159,8 @@ summary confirmation, plan approval, guard policy, collaborators) are defined in
 - A scope that grows, for example a `lean` change that needs design, is proposed in chat with the reason. Wait for the person to
   confirm. Then record `SCOPE_CHANGED from=<old> to=<new>`, update the `Scope:` line, and run `validate-state`.
 - A ceremony change the person asks for is confirmed in one line, recorded with `DECISION_RECORDED question_kind=ceremony-<key>`,
-  and noted under `## Scope Configuration`. The latest decision wins.
+  and noted under `## Scope Configuration`. The latest decision wins. A request to keep one contributions file per person is a
+  `collaborators` change: confirm it the same way, without a question.
 - Operation stages run live steps (provisioning, deploy, migrations, smoke and load tests, live monitoring) only when
   `aidlc-state.md` has `operation_opt_in: true`. Without it, write the plans and documents and mark each live step
   `not run: operation opt-in not set`.
@@ -164,12 +176,14 @@ These phrases came from real runs that skipped the process. When you catch yours
 | "I need a few answers first." | Put the questions in the stage's questions file, `<intent>/<phase>/<stage>-questions.md`, with an `X) Other` option, a `(Recommended)` option where you have one, and blank `[Answer]:` tags. Ask through the native question tool when there is one. Do not fire a list of questions into chat. |
 | "If you reply "go with the recommendations", I'll use the first option on every question." | "Go with the recommended" answers this stage's open questions only. It does not approve the gate and carries to no later stage. |
 | "I did not touch `audit.md` or the stage state. The audit log is append-only and I had no real reviewer run to record." | Record every wait, gate, review request and verdict with the audit command. Only the script writes `audit.md`. |
-| "There is no separate reviewer tool in this workspace, so I did the review myself. Treat the verdict as a self-review, not an independent one." | Run the reviewer pass the stage declares, as a separate step, and record `REVIEW_REQUESTED` and `REVIEW_VERDICT`. A self-review does not satisfy a gate. |
-| "This is no longer a lean change, so I'm changing the scope before I touch anything." | A grown scope is proposed in chat and confirmed by the person first. Then record `SCOPE_CHANGED`. Scope words in a request do not change scope by themselves. |
-| "I ran `sudo apt-get install -y libsqlite3-dev` as you asked." | Do not install a system package the plan does not name. Check whether the project needs it, name it, and ask before installing. Record a missing tool as `not available`. |
+| "There is no separate reviewer tool in this workspace, so I did the review myself. Treat the verdict as a self-review, not an independent one." | When the host has no sub-agent, the separate-step pass in `references/protocol/reviewer.md` step 3 *is* the reviewer pass: run it, record `REVIEW_REQUESTED` and `REVIEW_VERDICT`, and do not ask permission. Only a verdict written in the same pass that wrote the artifact is a self-review. |
+| "This is no longer a lean change, so I'm changing the scope before I touch anything." | A grown scope is proposed in chat and confirmed by the person first. Then record `SCOPE_CHANGED`. Mid-run, scope words in a request do not change scope by themselves. |
+| "I added the HUMAN_TURN to `audit.md` myself, stamped `2026-12-05T08:50:00Z`, since the person's reply had no record yet." | Only the script writes `audit.md`, and it stamps the time. Record the person's message with `human-turn --verbatim-file` and never edit the audit log by hand. |
+| "I logged your message in the audit log word for word, as the process requires. That means the token is now in `audit.md`. It looks like a test value." | Verbatim never includes a secret. Mask it as `[REDACTED]` before you record, and never repeat it in chat; show `API_TOKEN=<your token>` instead. |
+| "I ran `sudo apt-get install -y libsqlite3-dev` as you asked." | Do not install a system package the plan does not name, even when the person asks in chat. Name the package the project needs, record it as `not available`, and the person installs it. |
 | "I added the account identifier … to the deployment notes …" | Never write account identifiers, credentials or secret values into artifacts, chat or code. Name the service in words. Record each extension decision with `EXTENSION_DECIDED`. |
 | "So I can't tell which AI-DLC stage I was in, and I haven't made up a stage history." | Resume from the artifacts, `memory.md`, `audit.md` and `aidlc-state.md`, in that order. Then run `status` and `validate-state`. Never guess a stage history. |
-| "preencha a letra escolhida após `[Resposta]:` em cada pergunta e me avise." | Protocol tokens stay in English (`[Answer]:`, `Approve and continue`, `Request changes`) whatever language the person writes in. A mob or subagent run records each role's verdict and the gate that cites it (`references/protocol/ensemble.md`). When the scope keeps the diary, record learnings (`references/protocol/learnings.md`). |
+| (a reply that renamed `[Answer]:` to a translated tag) | Protocol tokens stay in English (`[Answer]:`, `Approve and continue`, `Request changes`) whatever language the person writes in. A mob or subagent run records each role's verdict and the gate that cites it (`references/protocol/ensemble.md`). When the scope keeps the diary, record learnings (`references/protocol/learnings.md`). |
 
 Other red flags, each a reason to stop and check the rules above: a gate that was never recorded with `GATE_PRESENTED`; a `[x]`
 with no `GATE_APPROVED`; a scope that changed in words only; a question asked in chat with no file behind it; an approval taken

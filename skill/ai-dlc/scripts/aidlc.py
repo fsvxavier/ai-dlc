@@ -339,6 +339,72 @@ def _parse_fields(text: str) -> dict:
 
 
 # --------------------------------------------------------------------------
+# Redaction of verbatim records (shared with hook_human_turn.py)
+# --------------------------------------------------------------------------
+
+REDACTED = "[REDACTED]"
+
+_PRIVATE_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S)
+_URL_PASSWORD = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:)([^\s@/]+)(?=@)")
+_KEY_VALUE = re.compile(
+    r"(?i)((?<![A-Za-z0-9])(?:passwords?|passwd|pwd|passphrase|secrets?|tokens?|api[_ -]?keys?|access[_ -]?keys?|"
+    r"secret[_ -]?keys?|private[_ -]?keys?|client[_ -]?secrets?|auth[_ -]?tokens?|credentials?)\s*[:=]\s*[\"'`]?)"
+    r"([^\s\"'`,;]+)"
+)
+_KEY_PHRASE = re.compile(
+    r"(?i)(\b(?:password|passwd|passphrase|secret|token|api key|access key|private key)\s+is\s+[\"'`]?)"
+    r"([^\s\"'`,;!?]+)"
+)
+_BEARER = re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._~+/=-]{16,}")
+_TOKEN_SHAPE = re.compile(
+    r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|"
+    r"AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,})"
+)
+_ACCOUNT = re.compile(
+    r"(?i)(\b(?:card|account|acct|iban|routing)(?:\s+(?:number|no\.?|num))?\s*(?:is\s+|[:=#]\s*|\s+))"
+    r"(\d(?:[ -]?\d){5,})(?!\d)"
+)
+_DIGIT_RUN = re.compile(r"\b\d(?:[ -]?\d){11,18}\b")
+
+
+def _looks_secret(value: str) -> bool:
+    return any(ch.isdigit() for ch in value) or len(value) >= 16
+
+
+def _luhn_ok(digits: str) -> bool:
+    total = 0
+    for index, ch in enumerate(reversed(digits)):
+        n = int(ch)
+        if index % 2 == 1:
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
+
+
+def _card_run(match: re.Match) -> str:
+    digits = re.sub(r"\D", "", match.group(0))
+    return REDACTED if 13 <= len(digits) <= 19 and _luhn_ok(digits) else match.group(0)
+
+
+def _phrase(match: re.Match) -> str:
+    return match.group(1) + (REDACTED if _looks_secret(match.group(2)) else match.group(2))
+
+
+def redact(text: str) -> str:
+    """Return the text with credential-like values replaced by [REDACTED]; other words stay as typed."""
+    text = _PRIVATE_KEY_BLOCK.sub(REDACTED, text)
+    text = _URL_PASSWORD.sub(lambda m: m.group(1) + REDACTED, text)
+    text = _KEY_VALUE.sub(lambda m: m.group(1) + REDACTED, text)
+    text = _KEY_PHRASE.sub(_phrase, text)
+    text = _BEARER.sub(lambda m: m.group(1) + REDACTED, text)
+    text = _TOKEN_SHAPE.sub(REDACTED, text)
+    text = _ACCOUNT.sub(lambda m: m.group(1) + REDACTED, text)
+    return _DIGIT_RUN.sub(_card_run, text)
+
+
+# --------------------------------------------------------------------------
 # Stages, state, next-stage rule and gate validation
 # --------------------------------------------------------------------------
 
@@ -1080,9 +1146,56 @@ def match_scopes(text: str, skill_dir: Path) -> List[str]:
     return sorted(matched)
 
 
+_SENTENCE_END = ".!?\n"
+_NEGATION = re.compile(r"(?i)\b(?:not|never|no|avoid|without|don'?t|doesn'?t|didn'?t|won'?t)\b|n['’]t\b")
+_ALTERNATIVE = re.compile(r"(?i)[ \t]*(?:\bor\b|\band\b|/|\|)")
+
+
+def _sentence_bounds(text: str, start: int, end: int) -> Tuple[int, int]:
+    """Start and end of the sentence or line that holds text[start:end]."""
+    left = max((text.rfind(ch, 0, start) for ch in _SENTENCE_END), default=-1) + 1
+    right = min((i for i in (text.find(ch, end) for ch in _SENTENCE_END) if i != -1), default=len(text))
+    return left, right
+
+
+def _is_ask_or_alternative(text: str, end: int) -> bool:
+    """True when the sentence asks a question, or the name is one of several offered ("feature or lean")."""
+    _, right = _sentence_bounds(text, end, end)
+    if right < len(text) and text[right] == "?":
+        return True
+    return _ALTERNATIVE.match(text[end:right]) is not None
+
+
+def match_named_scopes(text: str, skill_dir: Path) -> List[str]:
+    """Stock scope names the person names affirmatively: a label "Scope: <name>" at the start of a sentence or line,
+    or "use the <name> scope" without a negation. A question, an alternative ("lean or feature?"), "out of scope" or
+    a scope word inside a phrase is not a naming. When two or more stock names are named, none counts as named."""
+    scopes_dir = Path(skill_dir) / "references" / "scopes"
+    named = []
+    for path in sorted(scopes_dir.glob("*.md")):
+        name = re.escape(path.stem)
+        label = re.compile(rf"(?:^|(?<=[.!?\n]))[ \t]*scope[ \t]*:[ \t]*{name}(?![\w-])", re.IGNORECASE)
+        use = re.compile(rf"\b(?:use|using)[ \t]+(?:the[ \t]+)?{name}[ \t]+scope(?![\w-])", re.IGNORECASE)
+        for match in label.finditer(text):
+            if not _is_ask_or_alternative(text, match.end()):
+                named.append(path.stem)
+                break
+        else:
+            for match in use.finditer(text):
+                left, _ = _sentence_bounds(text, match.start(), match.start())
+                if _NEGATION.search(text[left:match.start()]):
+                    continue
+                if not _is_ask_or_alternative(text, match.end()):
+                    named.append(path.stem)
+                    break
+    return sorted(named) if len(named) == 1 else []
+
+
 def cmd_scope_match(args: argparse.Namespace) -> int:
-    for name in match_scopes(args.text, Path(args.skill_dir)):
-        print(name)
+    skill_dir = Path(args.skill_dir)
+    named = match_named_scopes(args.text, skill_dir)
+    for name in sorted(set(named) | set(match_scopes(args.text, skill_dir))):
+        print(f"{name} (named)" if name in named else name)
     return 0
 
 
@@ -1219,19 +1332,54 @@ def _parse_field_args(items: List[str]) -> Dict[str, str]:
     return fields
 
 
-def _read_verbatim(args: argparse.Namespace) -> Optional[str]:
+def _read_verbatim(args: argparse.Namespace) -> Tuple[Optional[str], Optional[Path]]:
+    """The raw words and the file they came from (None for stdin or no source)."""
     if args.verbatim_file:
-        return _read_text(Path(args.verbatim_file))
+        path = Path(args.verbatim_file)
+        return _read_text(path), path
     if args.verbatim_stdin:
-        return sys.stdin.buffer.read().decode("utf-8")
-    return None
+        return sys.stdin.buffer.read().decode("utf-8"), None
+    return None, None
 
 
-def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[str]) -> None:
+def _turn_text(text: str) -> str:
+    """The words for the duplicate check: LF line ends, no trailing spaces on any line, no outer blank lines."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    return "\n".join(line.rstrip() for line in lines).strip("\n")
+
+
+def _repeats_last_turn(audit: Path, verbatim: str) -> bool:
+    """True when the newest entry is a HUMAN_TURN with the same words (no event followed it)."""
+    if not audit.is_file():
+        return False
+    entries = read_audit(audit)
+    if not entries or entries[-1].event != "HUMAN_TURN":
+        return False
+    return _turn_text(entries[-1].verbatim) == _turn_text(verbatim)
+
+
+def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[str],
+            source: Optional[Path] = None, allow_repeat: bool = False) -> int:
+    """Record one event. Every verbatim is masked with redact() first; a masked last-reply.md is rewritten."""
     if event not in EVENTS:
         raise UsageError(f"unknown event: {event}")
+    if verbatim is not None:
+        masked = redact(verbatim)
+        if masked != verbatim:
+            if source is not None and source.name == "last-reply.md":
+                source.write_bytes(masked.encode("utf-8"))
+                where = f"{source} (rewritten masked)"
+            else:
+                where = "the record"
+            print(f"aidlc.py: note: credential-like values masked as [REDACTED] in {where}", file=sys.stderr)
+        verbatim = masked
     audit = resolve_intent(Path(root)) / "audit.md"
+    if event == "HUMAN_TURN" and verbatim and not allow_repeat and _repeats_last_turn(audit, verbatim):
+        print("aidlc.py: refused: already recorded as the last HUMAN_TURN: skip if a hook already recorded it; "
+              "rerun with --allow-repeat if the person really sent the same words again", file=sys.stderr)
+        return 1
     audit_append(audit, event, fields, verbatim=verbatim)
+    return 0
 
 
 def cmd_now(_args: argparse.Namespace) -> int:
@@ -1247,13 +1395,13 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 def cmd_audit(args: argparse.Namespace) -> int:
     fields = _parse_field_args(args.fields)
-    _append(args.root, args.event, fields, _read_verbatim(args))
-    return 0
+    verbatim, source = _read_verbatim(args)
+    return _append(args.root, args.event, fields, verbatim, source, allow_repeat=args.allow_repeat)
 
 
 def cmd_human_turn(args: argparse.Namespace) -> int:
-    _append(args.root, "HUMAN_TURN", {}, _read_verbatim(args))
-    return 0
+    verbatim, source = _read_verbatim(args)
+    return _append(args.root, "HUMAN_TURN", {}, verbatim, source, allow_repeat=args.allow_repeat)
 
 
 def _load_project(args: argparse.Namespace) -> Tuple[List[Stage], State, Path]:
@@ -1372,10 +1520,19 @@ def _add_project_flags(parser: argparse.ArgumentParser) -> None:
     _add_skill_dir(parser)
 
 
+def _add_allow_repeat(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--allow-repeat", action="store_true",
+                        help="HUMAN_TURN only: record the words even when they repeat the last HUMAN_TURN "
+                             "(a hook always passes this; use it only when the person really sent the same words again)")
+
+
 def _add_verbatim_flags(parser: argparse.ArgumentParser) -> None:
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--verbatim-file", metavar="F", help="read the user's words from file F")
-    group.add_argument("--verbatim-stdin", action="store_true", help="read the user's words from stdin")
+    group.add_argument("--verbatim-file", metavar="F",
+                       help="read the person's words from file F; secrets are masked as [REDACTED] "
+                            "(SKILL.md rule 6); a file named last-reply.md is rewritten masked")
+    group.add_argument("--verbatim-stdin", action="store_true",
+                       help="read the person's words from stdin; secrets are masked as [REDACTED] (SKILL.md rule 6)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1395,11 +1552,17 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("event")
     audit.add_argument("fields", nargs="*", metavar="k=v")
     _add_verbatim_flags(audit)
+    _add_allow_repeat(audit)
     audit.add_argument("--root", default=".")
     audit.set_defaults(func=cmd_audit)
 
-    human = sub.add_parser("human-turn", help="shortcut for audit HUMAN_TURN")
+    human = sub.add_parser("human-turn", help="shortcut for audit HUMAN_TURN; secrets are masked as [REDACTED]",
+                           description="Record the person's message as HUMAN_TURN. Credential-like values are "
+                                       "masked as [REDACTED] before the record is written. Refuses (exit 1) when "
+                                       "the newest entry is already a HUMAN_TURN with the same words, unless "
+                                       "--allow-repeat is given.")
     _add_verbatim_flags(human)
+    _add_allow_repeat(human)
     human.add_argument("--root", default=".")
     human.set_defaults(func=cmd_human_turn)
 
@@ -1461,7 +1624,7 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("--snapshot", required=True, metavar="FILE")
     diff.set_defaults(func=cmd_codekb)
 
-    match = sub.add_parser("scope-match", help="print the scopes whose keywords match the text (exit 0 even if none)")
+    match = sub.add_parser("scope-match", help="print the scopes the text names or whose keywords match (named ones marked; exit 0 even if none)")
     match.add_argument("text")
     _add_skill_dir(match)
     match.set_defaults(func=cmd_scope_match)

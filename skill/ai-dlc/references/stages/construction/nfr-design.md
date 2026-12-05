@@ -115,19 +115,19 @@ NFR requirements and, on brownfield, the code knowledge base. Never invent the c
      dashboards, correlation IDs;
    - logical components: service isolation, failure domains, blast radius, shared resources.
 
-   Ask in the file, not in the chat. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+   Ask in the file, not in the chat. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
    (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
 
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers construction/<unit>/nfr-design-questions.md`.
    It exits 1 while any answer is empty. Analyse every answer for vague responses ("mix of", "not sure",
-   "depends", "standard"), contradictions between answers and missing detail the design needs. For each one, append a new `## Question N` to the same file (never rewrite an earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until nothing is ambiguous. A blanket reply such as "go with the recommended" answers the current questions only.
+   "depends", "standard"), contradictions between answers and missing detail the design needs. For each one, append a new `## Question N` to the same file (never rewrite an earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until nothing is ambiguous. A blanket reply such as "go with the recommended" answers the current questions only.
 
 4. Design the solution for each category the Unit needs. Name the concrete pattern, where it applies
    in the Unit, the NFR target it serves (`NFR-001.1`), and what it costs (latency, complexity, cost).
    Do not design a pattern that no target asks for; record it as an assumption instead, with its reason.
 
 5. Summary confirmation (declared `summary_confirmation: required`). Present the design decisions per
-   category and the components they touch. End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
+   category and the components they touch. End your turn and wait. At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=nfr-design unit=<unit>`.
    Follow `references/protocol/summary.md`. Do not write the artifacts before this confirmation.
 
@@ -176,7 +176,7 @@ NFR requirements and, on brownfield, the code knowledge base. Never invent the c
 9. Learnings: follow `references/protocol/learnings.md` before the gate.
 
 10. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=nfr-design unit=<unit>` and set the
-    Unit's mark to `[?]`, show the completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+    Unit's mark to `[?]`, show the completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
     (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. On approval, record
     `GATE_APPROVED stage=nfr-design unit=<unit>`, set the mark to `[x]`, and record
     `STAGE_COMPLETED stage=nfr-design unit=<unit>`. On a request for changes, record

@@ -111,18 +111,18 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
    - Which team builds it? Use the teams from team formation when they ran; otherwise plan `developer` for every Bolt.
 
    Ask in the file, not in the chat. End your turn and wait. When the person
-   replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+   replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/delivery-planning-questions.md`.
    It exits 1 while any answer is empty. Analyse for vague language and
    contradictions. For each one, add a follow-up `## Question N` to the same file,
-   end your turn and wait, and at the start of your next turn, write the reply to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 2). Then check the chosen Bolt
+   end your turn and wait, and at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 2). Then check the chosen Bolt
    sequence against the dependency edges: every Bolt must follow the units it
    depends on. Flag any deviation from the topological order and justify it in the rationale.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the sequence, the team allocation and the open
    dependencies. End your turn and wait. When the person replies, at the start of your next turn,
-   write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+   write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive. On
    confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=delivery-planning`.
    Follow `references/protocol/summary.md`.
@@ -146,7 +146,7 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
    as a `## Question N` with the options `A) Approve this command (Recommended)`,
    `B) Choose another command` and `X) Other (please specify)`, with the command in
    one line and a blank `[Answer]:`. End your turn and wait. When the person replies,
-   at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+   at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive. Then run
    `python3 <skill>/scripts/aidlc.py answers inception/delivery-planning-questions.md`
    and record the decision with `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=delivery-planning question_kind=verification-command decision=<approve|revise|defer>`.
@@ -175,7 +175,7 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
 10. Learnings: follow `references/protocol/learnings.md` before the gate.
 11. Gate: record `GATE_PRESENTED stage=delivery-planning` and set the stage `[?]`,
     show the completion message, and end your turn. When the person replies,
-    at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+    at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
     hook already recorded it). Never record a HUMAN_TURN you did not receive.
     On approval, record `GATE_APPROVED stage=delivery-planning`, mark the stage `[x]`,
     record `STAGE_COMPLETED stage=delivery-planning`, and then record

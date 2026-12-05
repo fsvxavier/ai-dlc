@@ -99,7 +99,7 @@ own `codekb/<repo>/` folder, with that repository's `<repo path>`.
    - Ask in `inception/reverse-engineering-questions.md` as `## Question 1`, with
      the diff summary and the store's analysed paths in the question text,
      formatted as set out in `references/protocol/questions.md`. End your turn
-     and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+     and wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
      (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
    - Record the choice: `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=reverse-engineering question_kind=codekb-scope decision=<reuse|full|focused>`.
    - On reuse: audit `STAGE_SKIPPED stage=reverse-engineering reason=codekb-reuse`,
@@ -162,7 +162,7 @@ own `codekb/<repo>/` folder, with that repository's `<repo path>`.
 9. Learnings: follow `references/protocol/learnings.md` before the gate.
 10. Gate: record `GATE_PRESENTED stage=reverse-engineering` and set the stage `[?]`,
     show the completion message, and end your turn. When the person replies,
-    at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+    at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
     hook already recorded it). Never record a HUMAN_TURN you did not receive.
     On approval, record `GATE_APPROVED stage=reverse-engineering`, mark the stage
     `[x]`, and run `audit STAGE_COMPLETED stage=reverse-engineering`. On a request

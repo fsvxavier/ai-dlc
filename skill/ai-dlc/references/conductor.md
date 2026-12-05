@@ -29,15 +29,16 @@ pipe after it, and keep the path as written.
 
 Run this once, when a new workflow starts, before `init`. A resumed intent already has its scope.
 
-1. Run `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. It prints the scopes whose keyword triggers match, one per line, and exits 0 even when nothing matches.
-2. **One match**: show it with the alternatives and ask the person to confirm. A keyword match is only a candidate.
-3. **No match, or several**: act as the composer. Read `references/agents/composer.md` and `references/knowledge/composer/composing.md`, then:
+1. Run `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`. It prints the scopes the request names explicitly as `<name> (named)`, and the scopes whose keyword triggers match, one per line. It exits 0 even when nothing matches.
+2. **A named scope** (`(named)`, for example "Scope: feature." or "use the lean scope"): the person chose it. Do not run the composer and do not ask again. Say in one line which scope you are using and that the person can change it, then go to step 6.
+3. **One keyword match**: show it with the alternatives and ask the person to confirm. A keyword match is only a candidate.
+4. **No match, or several keyword matches**: act as the composer. Read `references/agents/composer.md` and `references/knowledge/composer/composing.md`, then:
    a. Score the five factors (intent ambiguity, structural uncertainty, verification entropy, risk, unresolved assumptions), each from 0 to 1, with one line of evidence from the request and the workspace.
    b. Run `python3 <skill>/scripts/aidlc.py ars --iae <n> --csu <n> --ve <n> --r <n> --ua <n>` and copy its output verbatim. Exit 2 means a factor is outside [0, 1]: correct it and run again. Do not work out the score by hand.
    c. Propose one stock scope from `references/scopes.md`, with the justification both ways: each stage it runs and why it is needed, each stage it leaves out and why that is safe, and what evidence would bring the left-out stage back.
-4. Show the proposal and wait. The person confirms it or picks another scope. Never choose a scope silently.
-5. Create the intent with the confirmed scope: `python3 <skill>/scripts/aidlc.py init --label "<label>" --scope <scope> --space <space>`.
-6. Record the decision in the new audit log: `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=conductor question_kind=scope decision=<scope>`.
+5. Show the proposal and wait. The person confirms it or picks another scope. Never choose a scope silently.
+6. Create the intent with the confirmed scope: `python3 <skill>/scripts/aidlc.py init --label "<label>" --scope <scope> --space <space>`.
+7. Record the decision in the new audit log: `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=conductor question_kind=scope decision=<scope>`.
 
 ## Stage frontmatter contract
 
@@ -169,7 +170,7 @@ and `references/companion/outcomes-pack.md` (a handover file under `verification
 
 ## Waits and human turns
 
-Any time you ask the person something, end your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+Any time you ask the person something, end your turn and wait. At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
 
 Skip this when a hook has already recorded the reply. Never record a `HUMAN_TURN` you did not receive.
 Questions are written to the stage's questions file first, so the file shows what is still open.

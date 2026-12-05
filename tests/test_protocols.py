@@ -1,8 +1,6 @@
 """Conductor and protocol modules: files, load lines, required tokens, and command references.
 
-Part A (this file's REQUIRED_FILES) covers the conductor and the first protocol modules.
-Part B files are listed in PART_B_PENDING and skip until their module lands; moving a
-name from PART_B_PENDING into REQUIRED_FILES makes it mandatory.
+REQUIRED_FILES lists the conductor and every protocol module the stage files cite.
 """
 import re
 import unittest
@@ -30,10 +28,6 @@ REQUIRED_FILES = {
     "protocol/learnings.md": PROTOCOL_DIR / "learnings.md",
     "protocol/sensors.md": PROTOCOL_DIR / "sensors.md",
     "protocol/governance.md": PROTOCOL_DIR / "governance.md",
-}
-
-# Part B: written by the Part B dispatch. Each entry skips while its file is missing.
-PART_B_PENDING = {
     "protocol/construction.md": PROTOCOL_DIR / "construction.md",
     "protocol/checkpoint.md": PROTOCOL_DIR / "checkpoint.md",
     "protocol/loopback.md": PROTOCOL_DIR / "loopback.md",
@@ -49,7 +43,7 @@ PART_B_PENDING = {
     "protocol/depth-levels.md": PROTOCOL_DIR / "depth-levels.md",
 }
 
-ALL_FILES = {**REQUIRED_FILES, **PART_B_PENDING}
+ALL_FILES = REQUIRED_FILES
 
 # Words that belong to the source runtime, not to this skill's files.
 FORBIDDEN_BINDINGS = [
@@ -91,13 +85,7 @@ _AUDIT_EVENT = re.compile(r"aidlc\.py\s+audit\s+([A-Z_]+)")
 class ProtocolFilesTest(unittest.TestCase):
     def test_required_files_exist(self):
         missing = [name for name, path in REQUIRED_FILES.items() if not path.is_file()]
-        self.assertEqual(missing, [], f"missing Part A protocol files: {missing}")
-
-    def test_part_b_files_skip_until_their_dispatch_lands(self):
-        missing = [name for name, path in PART_B_PENDING.items() if not path.is_file()]
-        if missing:
-            self.skipTest(f"Part B files not written yet: {', '.join(missing)}")
-        self.assertEqual(missing, [])
+        self.assertEqual(missing, [], f"missing protocol files: {missing}")
 
     def test_every_present_file_starts_with_load_when(self):
         for name, path in _present_files():

@@ -144,11 +144,14 @@ Never invent the content of a missing input. Scope the work from what exists.
    10 to 15 per component. A bugfix or security-patch keeps its targeted regression test at the narrowest level
    that reproduces the defect, whatever the depth.
 
-   Built side by side, this Unit has its own copy of the project with only the Units it depends on. Plan code
-   and tests that pass in that copy. A coverage floor set for the whole project is measured by Build and Test
-   on the full suite. Name it under `## Coverage Targets`, and never lower it to make this Unit's run pass.
+   Units are built one at a time, in the shared workspace, in dependency order (`references/protocol/parallel-units.md`).
+   This Unit's code and tests must pass once the Units it depends on are `[x]` or `[S]`. A coverage floor set for the whole
+   project is measured by Build and Test on the full suite. Name it under `## Coverage Targets`, and never lower it to make
+   this Unit's run pass.
 
-3. Plan approval, which is part two's gate. Write `## Question 1: Plan approval` in
+3. Plan approval, which is part two's gate. When the scope's `plan_approval` key is `off`, skip this question: the plan is still
+   written, and it is shown at this Unit's gate in Step 11. Say one line naming the plan's path, then go on to Step 4.
+   Otherwise, write `## Question 1: Plan approval` in
    `construction/<unit>/code-generation-questions.md`, quoting the plan's Summary lines and the two file paths,
    with the options `A) Approve plan (Recommended)`, `B) Revise plan` and `X) Other (please specify)`, and a blank
    `[Answer]:`. End your turn and wait. When the person replies, record their words verbatim at the start of your
@@ -158,7 +161,7 @@ Never invent the content of a missing input. Scope the work from what exists.
    `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=code-generation unit=<unit> question_kind=plan-approval decision=<approve|revise>`.
    On `revise`, change the plan and the test instructions as the person asked, repeat this step, and do not generate.
    On `approve`, continue. A later plan question appends a new `## Question N`; never rewrite an earlier one. A question about the plan gets this question, so the person sees the plan before anything is built.
-   Application code is never written before `approve`. A change to the approved plan after approval goes back to this
+   Application code is never written before `approve`, except when `plan_approval` is `off` (the skip above). A change to the approved plan after approval goes back to this
    question, with the change written into the plan as its own step first.
 
 4. Generate the code, which is part two. Delegate this to a developer subagent when the host offers one. Give it

@@ -361,5 +361,5 @@ Whatever the agent's tool can reach is governed by that tool, not by the skill.
 the person names the file or behaviour to change instead. Workspace detection tells the agent whether the project is greenfield or
 brownfield.
 
-**Is the evaluation result a guarantee?** No. The latest behaviour scenarios pass 24 of 27, each on a single execution (the plan's 3-execution rule was not applied,
+**Is the evaluation result a guarantee?** No. The latest behaviour scenarios pass 26 of 27 (1 not completed), each on a single execution (the plan's 3-execution rule was not applied,
 for cost), and the latest results are in `skill/ai-dlc/evals/results/green-5.md`. The skill is a process with checks, not a proof that every run is correct.

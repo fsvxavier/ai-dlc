@@ -1434,6 +1434,27 @@ def _read_stamp(intent: Path) -> Optional[str]:
         return None
 
 
+def _hook_already_recorded(root: Path, intent: Path, audit: Path, fields: Dict[str, str]) -> bool:
+    """True when the latest audit entry is the artifact-record hook's record of the same file, stage and unit."""
+    if not audit.is_file() or not fields.get("path"):
+        return False
+    entries = read_audit(audit)
+    if not entries:
+        return False
+    last = entries[-1]
+    if last.event not in ("ARTIFACT_CREATED", "ARTIFACT_UPDATED") or last.fields.get("by") != "hook":
+        return False
+    if last.fields.get("stage") != fields.get("stage") or \
+            (last.fields.get("unit") or None) != (fields.get("unit") or None):
+        return False
+
+    def places(value: str) -> set:
+        raw = Path(value)
+        return {raw.resolve()} if raw.is_absolute() else {(intent / raw).resolve(), (root / raw).resolve()}
+
+    return bool(places(last.fields.get("path", "")) & places(fields["path"]))
+
+
 def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[str],
             source: Optional[Path] = None, allow_repeat: bool = False) -> int:
     """Record one event. Every verbatim is masked with redact() first; a masked last-reply.md is rewritten."""
@@ -1469,6 +1490,10 @@ def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[st
             print(f"aidlc.py: refused: {problem}. Present the gate, end your turn, and record the approval "
                   "only after the person's reply is recorded as HUMAN_TURN.", file=sys.stderr)
             return 1
+    if event in ("ARTIFACT_CREATED", "ARTIFACT_UPDATED") and fields.get("by") != "hook" and \
+            _hook_already_recorded(Path(root), intent, audit, fields):
+        print("aidlc.py: note: the artifact-record hook already recorded this write; nothing added", file=sys.stderr)
+        return 0
     audit_append(audit, event, fields, verbatim=verbatim)
     if event == "HUMAN_TURN" and reply_file:
         try:

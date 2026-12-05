@@ -64,13 +64,13 @@ que forem diferentes. Execute `python3 install.py --help` para a lista completa 
 
 | Ferramenta (`--tools`) | Pasta da skill (projeto) | Arquivo de instruções | Hooks (`--with-hooks`) | Agente revisor (`--with-reviewers`) |
 |---|---|---|---|---|
-| `claude-code` | `.claude/skills/ai-dlc/` | `AGENTS.md` mais `CLAUDE.md` importando-o | `.claude/settings.json`: registro de respostas, os cinco guards, lembrete de parada | `.claude/agents/` |
-| `codex` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.codex/hooks.json`: registro de respostas, os cinco guards (shell e patches), lembrete de parada | `.codex/agents/` (TOML) |
-| `cursor` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.cursor/hooks.json`: registro de respostas, os cinco guards, lembrete de parada | `.cursor/agents/` |
-| `copilot` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.github/hooks/aidlc.json`: registro de respostas, os cinco guards, lembrete de parada (entradas bash) | `.github/agents/` (`.agent.md`) |
+| `claude-code` | `.claude/skills/ai-dlc/` | `AGENTS.md` mais `CLAUDE.md` importando-o | `.claude/settings.json`: registro de respostas, os cinco guards, registro de artefatos, lembrete de parada | `.claude/agents/` |
+| `codex` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.codex/hooks.json`: registro de respostas, os cinco guards (shell e patches), registro de artefatos, lembrete de parada | `.codex/agents/` (TOML) |
+| `cursor` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.cursor/hooks.json`: registro de respostas, os cinco guards, registro de artefatos, lembrete de parada | `.cursor/agents/` |
+| `copilot` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.github/hooks/aidlc.json`: registro de respostas, os cinco guards, registro de artefatos, lembrete de parada (entradas bash) | `.github/agents/` (`.agent.md`) |
 | `opencode` | `.agents/skills/ai-dlc/` | `AGENTS.md` | nenhum | `.opencode/agents/` |
 | `kilo` | `.agents/skills/ai-dlc/` | `AGENTS.md` | nenhum | `.kilo/agents/` |
-| `kiro` | `.kiro/skills/ai-dlc/` | `AGENTS.md` | `.kiro/hooks/aidlc.json`: registro de respostas, os cinco guards (exit 2), lembrete de parada | `.kiro/agents/` |
+| `kiro` | `.kiro/skills/ai-dlc/` | `AGENTS.md` | `.kiro/hooks/aidlc.json`: registro de respostas, os cinco guards (exit 2), registro de artefatos, lembrete de parada | `.kiro/agents/` |
 
 O que cada ferramenta recebe, em resumo:
 
@@ -78,7 +78,9 @@ O que cada ferramenta recebe, em resumo:
   executam cinco guards antes de uma ferramenta rodar: `write-guard` (nenhuma escrita fora de `aidlc/` antes de o plano ser aprovado), `audit-guard`
   (apenas o `aidlc.py` escreve o `audit.md`), `artifact-freeze` (nenhuma edição de um artefato `READY` até que `ARTIFACT_UPDATED` anule o
   veredito), `review-scope` (uma revisão por unidade aberta não pode alcançar a pasta de outra Unit) e `install-guard` (nada de `sudo`, e
-  nenhuma instalação de pacote do sistema que a pessoa não tenha aprovado no plano). Um lembrete de parada relata os achados de estado, no máximo
+  nenhuma instalação de pacote do sistema que a pessoa não tenha aprovado no plano). Depois que uma ferramenta roda, o `artifact-record`
+  registra `ARTIFACT_CREATED` ou `ARTIFACT_UPDATED` (marcado `by=hook`) para cada arquivo de artefato que o agente alterou sem registrar.
+  Um lembrete de parada relata os achados de estado, no máximo
   três vezes seguidas para os mesmos achados. `plugins/ai-dlc/skills/ai-dlc/references/hooks.md` descreve cada um.
 - Cada hook pode ser desligado para um intent com `- <hook>: off` sob `## Hooks` em `aidlc-state.md`.
 - Em toda ferramenta, com hooks ou sem, o `aidlc.py` recusa um `GATE_APPROVED` sem um `HUMAN_TURN` depois do seu `GATE_PRESENTED`.
@@ -166,7 +168,7 @@ poc, spike), `refactor` (refactor, clean up, simplify), `security-patch` (securi
 | `adapters/` | Arquivos exclusivos do instalador: blocos de instrução em `shared/`, hooks do Kiro e agentes revisores para Codex, OpenCode, Kilo Code e Kiro |
 | `tests/` | Suíte unittest, incluindo as verificações do repositório (varredura de termos de fornecedores, estrutura da skill) |
 | `plugins/ai-dlc/skills/ai-dlc/evals/` | Cenários de comportamento, verificador, runner local e resultados registrados |
-| `docs/` | Notas de design; `docs/usage-guide.pt-BR.md` é o guia prático |
+| `docs/` | Guia de uso (`docs/usage-guide.pt-BR.md`) e suas traduções |
 | `AGENTS.md` | Orientações para agentes que trabalham neste repositório |
 
 ## Testes
@@ -205,10 +207,9 @@ Execuções anteriores: [`red-baseline.md`](plugins/ai-dlc/skills/ai-dlc/evals/r
   descreve a ordem; ele não executa Units em worktrees separadas.
 - **Sem reivindicação de units entre várias equipes.** A skill não coordena qual equipe é dona de uma Unit, e não bloqueia Units entre
   pessoas.
-- **Sem hook de registro de artefatos.** Os eventos `ARTIFACT_*` são registrados pelo agente por meio do `aidlc.py`; nenhum hook os registra
-  depois de uma escrita. Os guards leem esses registros, então uma escrita não registrada não é congelada.
 - **A cobertura de hooks difere por ferramenta.** O Codex vê leituras de arquivo apenas pelo shell, então o `review-scope` verifica comandos ali,
-  e não as leituras de arquivo da própria ferramenta. O `beforeReadFile` do Cursor e a recusa por exit 2 do `PreToolUse` do Kiro seguem a documentação das ferramentas
+  e não as leituras de arquivo da própria ferramenta. O `artifact-record` vê uma escrita só depois que a ferramenta rodou e no fim do turno, então
+  uma escrita que ele registra não foi recusada pelo `artifact-freeze`; registrá-la anula um veredito `READY`, como deve ser. O `beforeReadFile` do Cursor e a recusa por exit 2 do `PreToolUse` do Kiro seguem a documentação das ferramentas
   conforme verificada em 2026-12-05 e não foram executados em uma cópia instalada.
 - **Gates são proteções, não um limite de segurança.** Eles são aplicados pelas regras da skill, pelas verificações de estado e, onde
   hooks rodam, pelos hooks. Os hooks falham de forma aberta diante de qualquer erro e são best effort. Em ferramentas sem hooks (OpenCode, Kilo Code e

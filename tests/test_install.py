@@ -354,19 +354,19 @@ class HookFiles(TempMixin, unittest.TestCase):
                         self.assertNotIn("{{", text)
                         json.loads(text)
         claude = json.loads((self.target / ".claude/settings.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(claude["hooks"]), {"UserPromptSubmit", "PreToolUse", "Stop"})
+        self.assertEqual(set(claude["hooks"]), {"UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"})
         codex = json.loads((self.target / ".codex/hooks.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(codex["hooks"]), {"UserPromptSubmit", "PreToolUse", "Stop"})
+        self.assertEqual(set(codex["hooks"]), {"UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"})
         cursor = json.loads((self.target / ".cursor/hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(cursor["version"], 1)
         self.assertEqual(set(cursor["hooks"]), {"beforeSubmitPrompt", "preToolUse", "beforeShellExecution",
-                                                "beforeReadFile", "stop"})
+                                                "beforeReadFile", "afterFileEdit", "afterShellExecution", "stop"})
         copilot = json.loads((self.target / ".github/hooks/aidlc.json").read_text(encoding="utf-8"))
         self.assertEqual(copilot["version"], 1)
-        self.assertEqual(set(copilot["hooks"]), {"userPromptSubmitted", "preToolUse", "agentStop"})
+        self.assertEqual(set(copilot["hooks"]), {"userPromptSubmitted", "preToolUse", "postToolUse", "agentStop"})
         kiro = json.loads((self.target / ".kiro/hooks/aidlc.json").read_text(encoding="utf-8"))
         self.assertEqual(kiro["version"], "v1")
-        self.assertEqual([h["trigger"] for h in kiro["hooks"]], ["UserPromptSubmit", "PreToolUse", "Stop"])
+        self.assertEqual([h["trigger"] for h in kiro["hooks"]], ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"])
 
     def test_hook_commands_point_at_the_installed_skill(self):
         run_install(["--tools", "codex", "--target", str(self.target), "--with-hooks"])
@@ -418,7 +418,7 @@ class HookFiles(TempMixin, unittest.TestCase):
         merged = json.loads(path.read_text(encoding="utf-8"))
         names = [h.get("name") for h in merged["hooks"]]
         self.assertEqual(names.count("lint"), 1)
-        self.assertEqual(sum("hook_guard.py" in json.dumps(h) for h in merged["hooks"]), 2)
+        self.assertEqual(sum("hook_guard.py" in json.dumps(h) for h in merged["hooks"]), 3)
 
     def test_invalid_existing_hook_json_refuses(self):
         path = self.target / ".codex/hooks.json"

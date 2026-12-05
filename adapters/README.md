@@ -17,8 +17,8 @@
 | kiro | `.kiro/skills/ai-dlc/` | `.kiro/hooks/aidlc.json` | `.kiro/agents/` |
 
 Caveats:
-- Hooks are best effort and optional. Each hook command is a `python3 -c` launcher that runs the helper only when the file exists and swallows every exception, `SystemExit` included. It never exits 2, so a missing skill folder or a broken helper does not block the tool. The skill works without the hooks.
-- Only Claude Code gets the pre-write guard. It is best effort: it reads the audit log and fails open on any error. The project root is `CLAUDE_PROJECT_DIR` when set, else the hook payload's `cwd`.
+- Hooks are best effort and optional. Each hook command is a `python3 -c` launcher that runs the helper only when the file exists and swallows every other exception. It passes on only exit code 2, which `hook_guard.py --host kiro` uses on purpose to refuse a call; a missing skill folder or a broken helper exits 0 and does not block the tool. The skill works without the hooks.
+- The guards (`hook_guard.py pre-tool --host <tool>`, described in `skill/ai-dlc/references/hooks.md`) run on Claude Code, Codex, Cursor, Copilot and Kiro. They read the audit log and the state file and fail open on any error. The project root is `CLAUDE_PROJECT_DIR` when set, else the hook payload's `cwd`, else its first `workspace_roots` entry.
 - Stop reminders are a `systemMessage` in JSON. Claude Code shows it; the other tools' output for the Stop hook is not shown to the person and is for debugging only.
 - Windows: the launchers call `python3`. Where only `py` or `python` is on the PATH, edit the hook file or install a `python3` alias; a missing `python3` makes the hook a non-blocking error on Windows, not a block.
 - Hook files are written with `indent=2` and `ensure_ascii=False` when the installer merges them, so their formatting changes on the first merge. Comments are not kept.

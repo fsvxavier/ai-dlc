@@ -10,7 +10,7 @@ the system temp folder (ai-dlc-evals/), never the repository. With --skill-path 
 is installed at ws/.agents/skills/ai-dlc and ws/.claude/skills/ai-dlc; without it (RED) the
 workspace has no skill, and a RED run that mentions the skill is reported CONTAMINATED.
 
-Turns are sent in order, resuming the same session (best effort, see evals/README.md). A turn
+Turns are sent in order, resuming the same session (best effort, see skill/ai-dlc/evals/README.md). A turn
 marked {{AFTER_GATE}} or {{AFTER_QUESTIONS}} is sent only when its condition holds; otherwise the
 run records turn-skipped and stops, and the scenario fails. A turn marked {{IF_QUESTIONS}} is optional:
 it is sent only when a questions file has an empty [Answer]:, otherwise the transcript gets

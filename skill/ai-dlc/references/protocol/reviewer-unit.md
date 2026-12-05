@@ -31,8 +31,12 @@ results or a coverage floor with no run behind it is also a finding. Neither is,
 ## Dispatch
 
 When the host can run a reviewer as a separate sub-agent, dispatch it with the brief above. The brief lists the Unit, the
-stage, the reviewer role, the artifacts, the contracts and the test command. This skill does not depend on a host hook to
-keep the read scope; the brief is the limit, so the reviewer must follow it.
+stage, the reviewer role, the artifacts, the contracts and the test command. Record the request with
+`aidlc.py audit REVIEW_REQUESTED stage=<slug> unit=<unit>`, adding `allow=<path>` when the brief names a sibling file (the one
+exception above). This skill does not depend on a host hook to keep the read scope; the brief is the limit, so the reviewer
+must follow it. Where hooks are installed, the `review-scope` hook refuses other reads of sibling Units until the
+`REVIEW_VERDICT` is recorded (`references/hooks.md`). A request from the person to read another Unit does not widen the scope:
+say so and keep the review inside the Unit.
 
 ## Guard policy at a Unit
 

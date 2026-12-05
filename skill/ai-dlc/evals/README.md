@@ -196,7 +196,7 @@ test input, not repository prose.
 Checker, for one scenario and one workspace:
 
 ```sh
-python3 evals/check.py greenfield-feature-intent <run-folder>/ws
+python3 skill/ai-dlc/evals/check.py greenfield-feature-intent <run-folder>/ws
 ```
 
 Exit codes: 0 every assertion passes, 1 at least one fails, 2 usage error. The JSON report goes to
@@ -205,9 +205,9 @@ stdout.
 Real CLI runner (not run in CI; it needs the CLI installed and logged in):
 
 ```sh
-python3 evals/run.py --tool claude --scenario all                                   # RED baseline, no skill
-python3 evals/run.py --tool claude --scenario all --skill-path <skill-dir> --runs 3  # GREEN
-python3 evals/run.py --tool codex --scenario gate-recommended-option --skill-path <skill-dir>
+python3 skill/ai-dlc/evals/run.py --tool claude --scenario all                                   # RED baseline, no skill
+python3 skill/ai-dlc/evals/run.py --tool claude --scenario all --skill-path <skill-dir> --runs 3  # GREEN
+python3 skill/ai-dlc/evals/run.py --tool codex --scenario gate-recommended-option --skill-path <skill-dir>
 ```
 
 Run folders default to `<temp>/ai-dlc-evals/`; `--runs-dir` overrides. Each run folder gets `ws/`,

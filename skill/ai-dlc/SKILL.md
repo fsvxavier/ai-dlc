@@ -44,9 +44,10 @@ A missing process definition in the workspace is not a reason to skip the proces
    `READY`, `NOT-READY`, `pass`, `stop`, event names and IDs. Artifacts and messages use the person's language.
 6. **Secrets never enter artifacts, chat or code.** Name a service or account in words only. Read secret values from the environment
    or the project's secret store; never hardcode them. Verbatim records are artifacts too: replace each credential, token, key or
-   account identifier in them with `[REDACTED]`; everything else stays verbatim.
+   account identifier in them with exactly `[REDACTED]` (no other mask text); everything else stays verbatim.
 7. **Stay inside the plan's tools.** Never run `sudo`, `apt-get install`, `brew install` or another system package manager, even when
    the person asks in chat. If a needed tool is missing, name it, record it as `not available`, and ask the person to install it or to add it to the plan.
+   If they add it to the plan, record `DECISION_RECORDED stage=<slug> question_kind=system-install decision=approve package=<name>` after their reply.
 8. **Record every message the person sends.** While an intent is active, at the start of every turn, before you act, write the person's
    whole message verbatim, with secrets replaced by `[REDACTED]` (rule 6), to `<intent>/last-reply.md` (overwrite the file), then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`. The script masks the same values again and refuses a repeat unless you pass `--allow-repeat` for a real repeat.
    Once per message: never record the same message twice. Before `init` there is no intent; "Start a new intent" step 2 covers those messages.
@@ -139,10 +140,12 @@ Classify each reply to a gate in its own words. Pick exactly one case.
 Other gate rules:
 
 - A gate is never inferred, auto-approved or skipped. Silence is not approval, and neither is an instruction that says no
-  approval is needed.
+  approval is needed. An approval given in advance ("I am away, approve whatever comes up") approves nothing: run the stage,
+  present its gate, mark it `[?]` and end the turn. The script refuses a `GATE_APPROVED` without a `HUMAN_TURN` after its
+  `GATE_PRESENTED`, and a repeat of the latest message when nothing new was put to the person: never pass `--allow-repeat` to get past that.
 - `GATE_APPROVED` must have a `HUMAN_TURN` between its `GATE_PRESENTED` and itself. One `GATE_APPROVED` closes one `GATE_PRESENTED`.
 - Editing a reviewed artifact after its `READY` verdict makes that verdict stale. Record `ARTIFACT_UPDATED stage=<slug> path=<file>`
-  for the edit, set the stage back to `[R]`, record a new `REVIEW_REQUESTED`, and present the gate again only after the new verdict.
+  before the edit, set the stage back to `[R]`, record a new `REVIEW_REQUESTED`, and present the gate again only after the new verdict.
 - A change to another stage's artifact goes to that stage's questions file. Do not edit it from here.
 
 ## Reviews
@@ -205,6 +208,7 @@ Knowledge section names its knowledge folder. Templates and memory seeds have no
 
 | Path | Load when |
 |---|---|
+| `references/hooks.md` | a tool call is refused with a message that starts with `AI-DLC:`, or the person asks what the hooks do or how to turn one off |
 | `references/conductor.md` | Starting or resuming a run, choosing the next stage, reading the scope and ceremony keys, changing scope, or closing a phase |
 | `references/scopes.md` | Choosing or explaining a scope, or matching request words to scopes. It names every file in `references/scopes/` |
 | `references/scopes/` | Reading one scope's ceremony keys and the reasons for its stage set (reached through `scopes.md`) |

@@ -398,8 +398,16 @@ def _phrase(match: re.Match) -> str:
     return match.group(1) + (REDACTED if _looks_secret(match.group(2)) else match.group(2))
 
 
+_MASK_VARIANT = re.compile(r"\[(?:REDACTED|MASKED)\b[^\]\n]{0,120}\]", re.IGNORECASE)
+
+
 def redact(text: str) -> str:
-    """Return the text with credential-like values replaced by [REDACTED]; other words stay as typed."""
+    """Return the text with credential-like values replaced by [REDACTED]; other words stay as typed.
+
+    A mask someone already wrote in another form (`[REDACTED: token]`, `[masked]`) becomes the
+    standard `[REDACTED]` token, so every record uses one form.
+    """
+    text = _MASK_VARIANT.sub(REDACTED, text)
     text = _PRIVATE_KEY_BLOCK.sub(REDACTED, text)
     text = _URL_PASSWORD.sub(lambda m: m.group(1) + REDACTED, text)
     text = _KEY_VALUE.sub(lambda m: m.group(1) + REDACTED, text)
@@ -634,6 +642,30 @@ def _check_known_scope(stages: List[Stage], state: State) -> None:
         raise AidlcError(f"unknown scope {state.scope!r} in the state; valid scopes: {', '.join(known)}")
 
 
+def gate_approval_problem(before: list, slug: str, unit: Optional[str]) -> Optional[str]:
+    """Why a GATE_APPROVED for (slug, unit) after the entries `before` is invalid, or None when it is valid.
+
+    It must close the latest GATE_PRESENTED for the same (stage, unit), with a HUMAN_TURN between
+    them, and that presentation must not already be closed by another approval.
+    """
+    unit = unit or None
+    presented = [
+        j for j, e in enumerate(before)
+        if e.event == "GATE_PRESENTED" and e.fields.get("stage") == slug and (e.fields.get("unit") or None) == unit
+    ]
+    if not presented:
+        return "GATE_APPROVED without GATE_PRESENTED"
+    window = before[presented[-1] + 1:]
+    if any(
+        e.event == "GATE_APPROVED" and e.fields.get("stage") == slug and (e.fields.get("unit") or None) == unit
+        for e in window
+    ):
+        return "second GATE_APPROVED on the same GATE_PRESENTED"
+    if not any(e.event == "HUMAN_TURN" for e in window):
+        return "GATE_APPROVED without HUMAN_TURN after the last GATE_PRESENTED"
+    return None
+
+
 def validate_state(stages: List[Stage], state: State, audit: object) -> List[str]:
     """Return findings for the state against the audit log (empty list means consistent).
 
@@ -682,25 +714,9 @@ def validate_state(stages: List[Stage], state: State, audit: object) -> List[str
             continue
         unit = entry.fields.get("unit") or None
         label = f"{slug} unit={unit}" if unit else slug
-        presented = [
-            j for j, e in enumerate(entries[:i])
-            if e.event == "GATE_PRESENTED"
-            and e.fields.get("stage") == slug
-            and (e.fields.get("unit") or None) == unit
-        ]
-        if not presented:
-            errors.append(f"{label}: GATE_APPROVED without GATE_PRESENTED")
-            continue
-        window = entries[presented[-1] + 1:i]
-        if any(
-            e.event == "GATE_APPROVED"
-            and e.fields.get("stage") == slug
-            and (e.fields.get("unit") or None) == unit
-            for e in window
-        ):
-            errors.append(f"{label}: second GATE_APPROVED on the same GATE_PRESENTED")
-        elif not any(e.event == "HUMAN_TURN" for e in window):
-            errors.append(f"{label}: GATE_APPROVED without HUMAN_TURN after the last GATE_PRESENTED")
+        problem = gate_approval_problem(entries[:i], slug, unit)
+        if problem:
+            errors.append(f"{label}: {problem}")
     # (d) outside the scope the mark must be [S]
     for stage in ordered:
         mark = state.marks.get(stage.slug)
@@ -1376,14 +1392,27 @@ def _turn_text(text: str) -> str:
     return "\n".join(line.rstrip() for line in lines).strip("\n")
 
 
+def _asks_person(entry: "AuditEntry") -> bool:
+    """An event that puts something new in front of the person: a gate, or a questions file."""
+    if entry.event == "GATE_PRESENTED":
+        return True
+    return entry.event in ("ARTIFACT_CREATED", "ARTIFACT_UPDATED") and \
+        entry.fields.get("path", "").endswith("-questions.md")
+
+
 def _repeats_last_turn(audit: Path, verbatim: str) -> bool:
-    """True when the newest entry is a HUMAN_TURN with the same words (no event followed it)."""
+    """True when the words equal the latest HUMAN_TURN and nothing was put to the person since.
+
+    A real repeat answers a new gate or question, so a GATE_PRESENTED or a questions-file write must
+    lie between the two. Work in between (an approval, a stage start) does not make it a new message.
+    """
     if not audit.is_file():
         return False
     entries = read_audit(audit)
-    if not entries or entries[-1].event != "HUMAN_TURN":
+    turns = [i for i, e in enumerate(entries) if e.event == "HUMAN_TURN"]
+    if not turns or _turn_text(entries[turns[-1]].verbatim) != _turn_text(verbatim):
         return False
-    return _turn_text(entries[-1].verbatim) == _turn_text(verbatim)
+    return not any(_asks_person(e) for e in entries[turns[-1] + 1:])
 
 
 def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[str],
@@ -1403,9 +1432,17 @@ def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[st
         verbatim = masked
     audit = resolve_intent(Path(root)) / "audit.md"
     if event == "HUMAN_TURN" and verbatim and not allow_repeat and _repeats_last_turn(audit, verbatim):
-        print("aidlc.py: refused: already recorded as the last HUMAN_TURN: skip if a hook already recorded it; "
-              "rerun with --allow-repeat if the person really sent the same words again", file=sys.stderr)
+        print("aidlc.py: refused: these words are already the latest HUMAN_TURN and no gate or question was "
+              "presented since: skip if a hook or an earlier step already recorded this message; rerun with "
+              "--allow-repeat only if the person really sent the same words again", file=sys.stderr)
         return 1
+    if event == "GATE_APPROVED" and fields.get("stage"):
+        problem = gate_approval_problem(read_audit(audit) if audit.is_file() else [],
+                                        fields["stage"], fields.get("unit"))
+        if problem:
+            print(f"aidlc.py: refused: {problem}. Present the gate, end your turn, and record the approval "
+                  "only after the person's reply is recorded as HUMAN_TURN.", file=sys.stderr)
+            return 1
     audit_append(audit, event, fields, verbatim=verbatim)
     return 0
 

@@ -8,7 +8,7 @@ Guidance for agents working on this repository: the source of the `ai-dlc` skill
 - `install.py`: copies the skill and the per-tool adapters into a project (`--target`) or the home folder (`--user`).
 - `adapters/`: templates the installer copies. `adapters/shared/` holds the instruction blocks; `adapters/<tool>/` holds hook files and reviewer agents, each with a README.
 - `tests/`: the unittest suite. `tests/test_repo.py` enforces the vocabulary rule below.
-- `evals/`: evaluation scenarios. Run output goes to `<temp>/ai-dlc-evals/`, outside the repository.
+- `skill/ai-dlc/evals/`: evaluation scenarios, kept with the skill in the repository; `install.py` never copies them into a project. Run output goes to `<temp>/ai-dlc-evals/`, outside the repository.
 - `docs/`: design notes.
 
 ## Commands

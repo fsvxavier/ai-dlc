@@ -221,11 +221,11 @@ class TestAudit(TempRootMixin, unittest.TestCase):
         source = self.root / "answer.txt"
         source.write_bytes("Sim\nCom ajustes".encode("utf-8"))
         result = self.run_cli(
-            "audit", "GATE_APPROVED", "stage=requirements-analysis", "--verbatim-file", str(source), "--root", str(self.root)
+            "audit", "DECISION_RECORDED", "stage=requirements-analysis", "--verbatim-file", str(source), "--root", str(self.root)
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         entry = aidlc.read_audit(aidlc.resolve_intent(self.root) / "audit.md")[0]
-        self.assertEqual(entry.event, "GATE_APPROVED")
+        self.assertEqual(entry.event, "DECISION_RECORDED")
         self.assertEqual(entry.fields, {"stage": "requirements-analysis"})
         self.assertEqual(entry.verbatim, "Sim\nCom ajustes")
 
@@ -324,7 +324,7 @@ class TestHumanTurnRecording(TempRootMixin, unittest.TestCase):
         before = self.audit.read_bytes()
         result = self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root), stdin=b"yes")
         self.assertEqual(result.returncode, 1)
-        self.assertIn(b"already recorded as the last HUMAN_TURN", result.stderr)
+        self.assertIn(b"already the latest HUMAN_TURN", result.stderr)
         self.assertIn(b"--allow-repeat", result.stderr)
         self.assertEqual(self.audit.read_bytes(), before)
 

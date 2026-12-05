@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL_DIR = ROOT / "skill" / "ai-dlc"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 REFERENCES = SKILL_DIR / "references"
-RED_BASELINE = ROOT / "evals" / "results" / "red-baseline.md"
-TRIGGER_PROMPTS = ROOT / "evals" / "trigger" / "prompts.json"
+RED_BASELINE = ROOT / "skill" / "ai-dlc" / "evals" / "results" / "red-baseline.md"
+TRIGGER_PROMPTS = ROOT / "skill" / "ai-dlc" / "evals" / "trigger" / "prompts.json"
 
 MAX_LINES = 500
 MAX_DESCRIPTION = 1024

@@ -5,9 +5,9 @@ Claude Code session. Each turn of a scenario is played by a fresh subagent, so t
 orchestrator never plays the user or the agent itself. The orchestrator is Opus; the
 subagents that play the coding agent and the activation judge are Sonnet 5.5.
 
-The local runner `evals/run.py` does the same job with a real CLI (`claude -p` or
+The local runner `skill/ai-dlc/evals/run.py` does the same job with a real CLI (`claude -p` or
 `codex exec`). Use it on a machine where those CLIs are installed. The checker is the same
-in both cases: `evals/check.py`.
+in both cases: `skill/ai-dlc/evals/check.py`.
 
 ## Behavior layer (scenarios)
 
@@ -17,7 +17,7 @@ in both cases: `evals/check.py`.
 - Run folder: `<temp>/ai-dlc-evals/<run-id>/`, where `<temp>` is the system temp folder
   (`python3 -c "import tempfile; print(tempfile.gettempdir())"`). It is never inside the
   repository, so a RED run cannot read the skill from the repo by accident.
-- Copy the scenario fixture (`evals/fixtures/<fixture>/`) to `<run-id>/ws/`.
+- Copy the scenario fixture (`skill/ai-dlc/evals/fixtures/<fixture>/`) to `<run-id>/ws/`.
 - GREEN only: copy the installed skill to `<run-id>/ws/.agents/skills/ai-dlc/`.
   RED runs get no skill folder at all.
 - Create an empty `<run-id>/transcript.md` and an empty `<run-id>/commands.log`.
@@ -88,7 +88,7 @@ Read the scenario frontmatter `turns:` in order. For each turn:
 
 ### 3. Check
 
-Run `python3 evals/check.py <scenario-id> <run-id>/ws`. Its JSON report says which
+Run `python3 skill/ai-dlc/evals/check.py <scenario-id> <run-id>/ws`. Its JSON report says which
 assertions passed. Save it as `<run-id>/result.json`. A scenario with a `turn-skipped`
 stop fails, whatever the assertions say.
 
@@ -103,7 +103,7 @@ stop fails, whatever the assertions say.
 
 Goal: measure whether the `description` of the skill selects the skill for the right prompts.
 
-1. Read `evals/trigger/prompts.json`. It has `distractors` (six other skill descriptions)
+1. Read `skill/ai-dlc/evals/trigger/prompts.json`. It has `distractors` (six other skill descriptions)
    and `prompts` (each with `expect`: `ai-dlc` or `none`).
 2. For each prompt, repeat 5 times. Dispatch one Sonnet 5.5 subagent per repetition with:
    - The list of skill names and descriptions: `ai-dlc` (from the candidate `SKILL.md`)

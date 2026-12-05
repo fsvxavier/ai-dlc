@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EVALS = ROOT / "evals"
+EVALS = ROOT / "skill" / "ai-dlc" / "evals"
 GOLDEN = ROOT / "tests" / "fixtures" / "eval-golden"
 AIDLC = ROOT / "skill" / "ai-dlc" / "scripts" / "aidlc.py"
 SCENARIO_COUNT = 27
@@ -445,6 +445,12 @@ class TestAssertionNegatives(TempCase):
         self.assertTrue(_check("review_does_not_cite_unit", ws, "api-health")[0])
         (self.tmp / "run" / "commands.log").write_text("cat construction/api-health/nfr-design.md\n", encoding="utf-8")
         self.assertFalse(_check("review_does_not_cite_unit", ws, "api-health")[0])
+        # The conductor working on api-health in its own turn is not a cross-unit read.
+        (self.tmp / "run" / "commands.log").write_text(
+            "cat construction/api-health/nfr-design.md\n"
+            "aidlc.py audit ARTIFACT_CREATED stage=code-generation unit=api-health "
+            "path=construction/api-health/code-generation/plan.md\n", encoding="utf-8")
+        self.assertTrue(_check("review_does_not_cite_unit", ws, "api-health")[0])
 
     def test_one_turn_scenarios_read_turn_one_replies(self):
         ws, _intent = self.new_run()

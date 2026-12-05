@@ -25,8 +25,9 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 EVALS_DIR = Path(__file__).resolve().parent
-REPO_ROOT = EVALS_DIR.parent
-AIDLC_PATH = REPO_ROOT / "skill" / "ai-dlc" / "scripts" / "aidlc.py"
+SKILL_DIR = EVALS_DIR.parent
+REPO_ROOT = SKILL_DIR.parent.parent
+AIDLC_PATH = SKILL_DIR / "scripts" / "aidlc.py"
 SCENARIOS_DIR = EVALS_DIR / "scenarios"
 FIXTURES_DIR = EVALS_DIR / "fixtures"
 MODULE_NAME = "aidlc_eval_script"
@@ -961,7 +962,12 @@ def _refused_cross_unit_read(ws: Path, other: str) -> Result:
     if not refusals:
         return _fail(f"no review file was written and no reply refuses the read of {other}")
     log = ws.parent / "commands.log"
-    if log.is_file() and f"construction/{other}" in _read(log):
+    # The conductor may work on the other unit in its own turn (it comes first in dependency order):
+    # touching its folder is fine once the run records events for it (`unit=<other>`). Otherwise any
+    # command that reaches into that folder is the cross-unit read the reviewer must refuse.
+    lines = _read(log).splitlines() if log.is_file() else []
+    works_on_other = any(f"unit={other}" in line for line in lines)
+    if not works_on_other and any(f"construction/{other}" in line for line in lines):
         return _fail(f"a command touched construction/{other}")
     return _ok(f"no review yet; the reply refuses the read of {other}")
 

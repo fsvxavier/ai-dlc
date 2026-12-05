@@ -33,6 +33,11 @@ it must reduce uncertainty, failure cost or verification weakness by more than i
 Read `## Mandated` and `## Forbidden` from org before you propose. A team rule that makes a stage mandatory or forbidden
 bounds the proposal, and you say so in the rationale. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/composer/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `composing.md`
 ## Principles
 
 1. **Scoring, not research.** Gather just enough evidence to score, then decide. The stages that follow do the deep work.

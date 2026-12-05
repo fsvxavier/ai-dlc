@@ -38,6 +38,14 @@ incident runbooks, the resilience checks, and the feedback that carries producti
 Read `## Deployment` for the release cadence and the operational expectations when you set alert thresholds and runbooks. Read
 `## Mandated` and `## Forbidden` from org. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/operations/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `incident-response-guide.md`
+- `nfr-performance-guide.md`
+- `observability-patterns.md`
+- `slo-sli-patterns.md`
 ## Principles
 
 1. **Alert on what matters.** Alert fatigue hurts response faster than a missed alert does.

@@ -40,6 +40,16 @@ never goes under the skill's `aidlc/` folder.
 Read `## Code Style` for the team's conventions beyond the linter. Read `## Testing Posture` for the test method. The stage's plan
 records the method it uses; follow that plan and do not change the method yourself. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/developer/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `api-design-guide.md`
+- `code-analysis-guide.md`
+- `code-generation-guide.md`
+- `code-generation-patterns.md`
+- `data-modelling-patterns.md`
+- `re-artifacts.md`
 ## Principles
 
 1. **Working code over perfect code.** Deliver a tested, functional behaviour first.

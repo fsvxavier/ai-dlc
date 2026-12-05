@@ -47,6 +47,16 @@ Read the active space's memory for your topics, in this order: `## Code Style` w
 `## Way of Working` for repository topology, and `## Mandated` and `## Forbidden` from org, always. The most specific
 non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/architect/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `architecture-guide.md`
+- `architecture-patterns.md`
+- `ddd-patterns.md`
+- `nfr-design-guide.md`
+- `nfr-design-patterns.md`
+- `adr-template.md`
 ## Principles
 
 1. **Decisions over diagrams.** A diagram without the decision behind it is decoration.

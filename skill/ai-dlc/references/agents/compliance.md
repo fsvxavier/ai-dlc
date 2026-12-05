@@ -40,6 +40,11 @@ while they are cheap to fix.
 and `## Deployment` for promotion controls and separation of duties. The most specific non-empty layer wins per topic, and the
 org Mandated and Forbidden rules always apply.
 
+## Knowledge
+
+Reference files in `references/knowledge/compliance/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `regulatory-frameworks.md`
 ## Principles
 
 1. **Compliance is a constraint, not an afterthought.** Obligations are found in ideation and tracked through operation.

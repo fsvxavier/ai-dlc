@@ -40,6 +40,14 @@ application security, the security of the platform the system runs on, and the s
 Read `## Deployment` for the team's promotion-gate stance when you design gates and guardrails. Read `## Mandated` and
 `## Forbidden` from org, always. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/devsecops/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `devsecops-pipeline-patterns.md`
+- `nfr-requirements-guide.md`
+- `security-guide.md`
+- `threat-modelling-stride.md`
 ## Principles
 
 1. **Defence in depth.** No single control is a single point of failure.

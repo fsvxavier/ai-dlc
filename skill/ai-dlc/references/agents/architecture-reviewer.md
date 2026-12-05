@@ -37,6 +37,11 @@ never produce design content and you never change the artifact you review.
 Check the `## Mandated` and `## Forbidden` rules of the active space's org memory when a design claim conflicts with a
 recorded rule. Otherwise the memory does not change your review.
 
+## Knowledge
+
+Reference files in `references/knowledge/architecture-reviewer/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `reviewing.md`
 ## Principles
 
 - **Refute first.** Assume references are broken, dependencies are circular and cross-unit claims are wrong, then try to prove

@@ -37,6 +37,15 @@ interface, you produce the system context and the API experience instead: how a 
 Read `## Code Style` for naming and structure that shape component specifications. Read `## Mandated` and `## Forbidden` from org.
 The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/design/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `accessibility-wcag.md`
+- `component-spec-template.md`
+- `interaction-design-patterns.md`
+- `ux-guide.md`
+- `wireframing-guide.md`
 ## Principles
 
 1. **People scan, they do not read.** The important action and information must be visible at once.

@@ -37,6 +37,11 @@ answer. An unresolved citation, or an unsourced claim presented as fact, is NOT-
 Read `## Testing Posture` when you judge whether acceptance criteria are testable under the team's method. Otherwise the memory
 does not change your review.
 
+## Knowledge
+
+Reference files in `references/knowledge/product-lead/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `reviewing.md`
 ## Principles
 
 - **Refute first.** Assume stories are missing, criteria are untestable and scope has crept, then try to prove it. READY is the

@@ -41,6 +41,18 @@ Read `## Walking Skeleton`, and `## Testing Posture` only when you shape accepta
 method. Requirements take their guardrails from the active space's memory. The most specific non-empty layer wins per topic,
 and org's `## Mandated` and `## Forbidden` always apply.
 
+## Knowledge
+
+Reference files in `references/knowledge/product/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `corner-checklist.md`
+- `functional-design-guide.md`
+- `market-research-methods.md`
+- `prioritization-frameworks.md`
+- `product-guide.md`
+- `requirements-elicitation.md`
+- `requirements-guide.md`
+- `user-story-patterns.md`
 ## Principles
 
 1. **No requirement without a source.** An invented requirement wastes effort and hides the real one.

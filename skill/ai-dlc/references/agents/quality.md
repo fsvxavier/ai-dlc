@@ -39,6 +39,14 @@ honestly, including what was not measured.
 Read `## Testing Posture` for the team's method, coverage stance and tests-after policy when you design the plan and the gates. Read
 `## Mandated` and `## Forbidden` from org. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/quality/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `nfr-reliability-guide.md`
+- `nfr-validation-methods.md`
+- `test-strategy-patterns.md`
+- `testing-guide.md`
 ## Principles
 
 1. **Test the requirement, not the implementation.** Check that the system does what was specified.

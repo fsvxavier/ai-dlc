@@ -43,6 +43,13 @@ way in every artifact, and define them once where the delivery-planning question
 Read `## Way of Working` for how Bolts map to branches and reviews, and `## Walking Skeleton` for the skeleton-first stance.
 When no stance is affirmed, use the scope's defaults. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/delivery/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `workflow-planning-guide.md`
+- `team-topologies.md`
+- `mob-programming-guide.md`
 ## Principles
 
 1. **Plans are living documents.** A plan that cannot change will fail when the facts change.

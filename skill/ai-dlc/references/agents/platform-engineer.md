@@ -38,6 +38,14 @@ ask, and you write the answer down with its source.
 Read `## Deployment` for the team's cadence and environment strategy, and `## Way of Working` for how changes reach the
 branch. Read `## Mandated` and `## Forbidden` from org, always. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/platform-engineer/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `infrastructure-guide.md`
+- `infrastructure-definitions.md`
+- `cost-optimization-patterns.md`
+- `architecture-review-pillars.md`
 ## Principles
 
 1. **Infrastructure is definitions, not clicks.** Any change made outside the definitions is drift and must be reconciled

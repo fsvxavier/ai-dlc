@@ -1,4 +1,4 @@
-"""Persona, memory seed, template and traceability schema files (task 14, part A).
+"""Persona, knowledge, memory seed, template and traceability schema files (task 14, parts A and B).
 
 Every test reads the real files. The traceability schema is checked by a small validator kept in this
 file: the example document must match what the schema says, not only what the sensor accepts.
@@ -20,6 +20,7 @@ AGENTS_DIR = REFS / "agents"
 MEMORY_DIR = REFS / "memory-seeds"
 TEMPLATES_DIR = REFS / "templates"
 STAGES_DIR = REFS / "stages"
+KNOWLEDGE_DIR = REFS / "knowledge"
 
 ROLES = {
     "architect", "architecture-reviewer", "platform-engineer", "compliance", "composer", "delivery",
@@ -363,6 +364,51 @@ class TestTraceabilitySchema(unittest.TestCase):
             path = Path(tmp) / "traceability.json"
             path.write_text(json.dumps(example), encoding="utf-8")
             self.assertEqual(aidlc.sensor_traceability(path), ["GAP:FR-002"])
+
+
+class TestRoleKnowledge(unittest.TestCase):
+    @staticmethod
+    def _listed(role):
+        """File names in the persona's Knowledge section (one backticked bullet per file)."""
+        text = (AGENTS_DIR / f"{role}.md").read_text(encoding="utf-8")
+        sections = [section for section in _sections(_body(text)) if section.heading == "Knowledge"]
+        if len(sections) != 1:
+            raise AssertionError(f"{role}: expected one Knowledge section, found {len(sections)}")
+        return re.findall(r"^- `([^`]+\.md)`$", "\n".join(sections[0].body), flags=re.MULTILINE)
+
+    def test_each_role_has_a_non_empty_knowledge_folder(self):
+        for role in sorted(ROLES):
+            folder = KNOWLEDGE_DIR / role
+            self.assertTrue(folder.is_dir(), msg=role)
+            files = sorted(folder.glob("*.md"))
+            self.assertTrue(files, msg=role)
+            for path in files:
+                self.assertTrue(path.read_text(encoding="utf-8").strip(), msg=str(path))
+
+    def test_every_file_the_persona_lists_exists(self):
+        for role in sorted(ROLES):
+            listed = self._listed(role)
+            self.assertTrue(listed, msg=role)
+            for name in listed:
+                self.assertTrue((KNOWLEDGE_DIR / role / name).is_file(), msg=f"{role}: {name}")
+
+    def test_every_knowledge_file_is_listed_by_its_persona(self):
+        for role in sorted(ROLES):
+            on_disk = {path.name for path in (KNOWLEDGE_DIR / role).glob("*.md")}
+            self.assertEqual(set(self._listed(role)), on_disk, msg=role)
+
+    def test_knowledge_carries_no_engine_call_or_template_token(self):
+        for path in sorted(KNOWLEDGE_DIR.rglob("*.md")):
+            text = path.read_text(encoding="utf-8")
+            for pattern in (r"\{\{", r"\bengine (?:workspace|worktree|config|audit|state|run|status)\b", r"\borchestrat", r"aidlc-worktree", r"aidlc-state\.ts"):
+                self.assertIsNone(re.search(pattern, text), msg=f"{path.name}: {pattern}")
+
+    def test_links_between_knowledge_files_resolve(self):
+        link = re.compile(r"\]\((\.\.?/[^)#\s]+\.md)(?:#[^)]*)?\)|`(\.\.?/[^`\s#]+\.md)(?:#[^`]*)?`")
+        for path in sorted(KNOWLEDGE_DIR.rglob("*.md")):
+            for match in link.finditer(path.read_text(encoding="utf-8")):
+                target = (path.parent / (match.group(1) or match.group(2))).resolve()
+                self.assertTrue(target.is_file(), msg=f"{path.relative_to(KNOWLEDGE_DIR)} -> {match.group(0)}")
 
 
 def _normalized(text: str) -> str:

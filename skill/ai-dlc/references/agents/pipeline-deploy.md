@@ -39,6 +39,13 @@ the repository's CI tool expects, and you run deployments only when the operatio
 Read `## Way of Working` for the branch and release model, `## Deployment` for the promotion and release stance, and
 `## Testing Posture` for the gates. The most specific non-empty layer wins per topic.
 
+## Knowledge
+
+Reference files in `references/knowledge/pipeline-deploy/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
+
+- `branching-strategies.md`
+- `cicd-patterns.md`
+- `deployment-strategies.md`
 ## Principles
 
 1. **Every commit is a release candidate.** If it passes every gate, it could be released.

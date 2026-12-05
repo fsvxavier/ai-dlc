@@ -14,7 +14,29 @@ The skill is the process definition. It does not contain application code and do
 
 For a day-to-day walkthrough, see [docs/usage-guide.md](docs/usage-guide.md).
 
-## Install
+## Install from a marketplace
+
+The repository is also a plugin marketplace. `plugins/ai-dlc/` is one plugin (skill, read-only reviewer agent and hooks)
+for Claude Code, Codex, Cursor and Copilot; `plugins/ai-dlc-kiro/` is a Kiro power (skill only). Marketplaces read the
+default branch (`main`), so these commands work once the release is merged there; Codex can pin another branch with `--ref`.
+
+| Tool | How to install | What it installs |
+|---|---|---|
+| Claude Code | `/plugin marketplace add fsvxavier/ai-dlc`, then `/plugin install ai-dlc@ai-dlc` (or `claude plugin marketplace add ...` and `claude plugin install ai-dlc@ai-dlc` in a terminal) | skill, reviewer agent, hooks |
+| Codex | `codex plugin marketplace add fsvxavier/ai-dlc` (add `--ref develop` to try the development branch), then `/plugins` and install `ai-dlc`. Codex asks you to trust the hooks; it runs plugin hooks only for plugins installed by hand in the desktop app | skill, hooks |
+| Copilot | CLI: `copilot plugin marketplace add fsvxavier/ai-dlc`, then `copilot plugin install ai-dlc@ai-dlc`. VS Code: "Chat: Manage Plugin Marketplaces", add `fsvxavier/ai-dlc`, then install `ai-dlc`. Cloud agent: commit `.github/copilot/settings.json` with `extraKnownMarketplaces` naming this repository and `enabledPlugins: {"ai-dlc@ai-dlc": true}` | skill, reviewer agent, hooks |
+| Cursor | Team marketplace: Dashboard, Plugins, Team marketplaces, New marketplace, Import from a repository (`fsvxavier/ai-dlc`), then install `ai-dlc` from Customize. The public Cursor marketplace needs a submission | skill, reviewer agent, hooks |
+| Kiro | Powers panel, Add Custom Power, Import power from a repository URL: `https://github.com/fsvxavier/ai-dlc/tree/main/plugins/ai-dlc-kiro` | skill (powers carry no hooks or agents; use `install.py --tools kiro --with-hooks` for those) |
+| OpenCode | No marketplace. Use `install.py --tools opencode` (below) or a skills installer such as `npx skills add fsvxavier/ai-dlc` | skill |
+| Kilo Code | Its marketplace is curated (entries go through the Kilo marketplace repository), so there is no marketplace to add. Use `install.py --tools kilo` (below) | skill |
+
+Plugin hooks are installed for your user, so they run in every project; they act only where an AI-DLC intent is active
+and allow everything else. `plugins/` and the three catalog files are generated: edit `skill/ai-dlc/` or `adapters/`,
+then run `python3 build_plugins.py` (`--check` verifies they are in sync; the test suite runs it).
+The manifest and hook formats follow each tool's documentation as checked on 2026-12-05. The Kiro subfolder import,
+the Cursor plugin hooks and the Copilot plugin-root variable were not tried against an installed copy.
+
+## Install from a checkout
 
 Run the installer from a checkout of this repository. It copies `skill/ai-dlc/` into the skill folder each tool reads,
 and adds an idempotent `<!-- ai-dlc:start -->` ... `<!-- ai-dlc:end -->` block to the project's `AGENTS.md`

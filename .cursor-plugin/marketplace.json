@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "AI-Driven Development Life Cycle: a gated, auditable process from intent to operation, sized to the task (lean fix to full system), with human approval at every gate.",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "plugins": [
     {
       "name": "ai-dlc",
       "source": "./plugins/ai-dlc",
       "description": "AI-Driven Development Life Cycle: a gated, auditable process from intent to operation, sized to the task (lean fix to full system), with human approval at every gate.",
-      "version": "0.2.0"
+      "version": "0.3.0"
     }
   ]
 }

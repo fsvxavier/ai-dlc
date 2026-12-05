@@ -308,5 +308,116 @@ class HumanTurnHook(GuardCase):
         self.assertFalse((self.intent / "audit.md").is_file() and aidlc.read_audit(self.intent / "audit.md"))
 
 
+class ArtifactRecord(GuardCase):
+    REQ = "inception/requirements-analysis/requirements.md"
+
+    def post(self, payload: Optional[dict] = None, host: Optional[str] = None, command: str = "post-tool"):
+        args = [sys.executable, str(GUARD), command] + (["--host", host] if host else [])
+        payload = {"cwd": str(self.root), **(payload or {})}
+        result = subprocess.run(args, input=json.dumps(payload).encode("utf-8"), capture_output=True, env=_env())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def put(self, rel: str, text: str = "# Draft\n"):
+        path = self.intent / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def artifacts(self):
+        return [(e.event, e.fields.get("stage"), e.fields.get("unit"), e.fields.get("path"), e.fields.get("by"))
+                for e in aidlc.read_audit(self.intent / "audit.md") if e.event.startswith("ARTIFACT_")]
+
+    def test_new_file_is_recorded_as_created_then_updated(self):
+        self.put(self.REQ)
+        result = self.post(self.write(str(self.intent / self.REQ)))
+        self.assertEqual(result.stdout, b"")
+        self.put(self.REQ, "# Changed\n")
+        self.post(self.bash("sed -i s/Draft/Changed/ requirements.md"))
+        self.assertEqual(self.artifacts(), [
+            ("ARTIFACT_CREATED", "requirements-analysis", None, self.REQ, "hook"),
+            ("ARTIFACT_UPDATED", "requirements-analysis", None, self.REQ, "hook"),
+        ])
+
+    def test_unchanged_files_are_not_recorded_again(self):
+        self.put(self.REQ)
+        self.post()
+        self.post()
+        self.assertEqual(len(self.artifacts()), 1)
+
+    def test_write_the_agent_recorded_is_not_duplicated(self):
+        self.put(self.REQ)
+        self.cli("audit", "ARTIFACT_CREATED", "stage=requirements-analysis", f"path={self.REQ}")
+        self.post()
+        self.assertEqual(self.artifacts(), [("ARTIFACT_CREATED", "requirements-analysis", None, self.REQ, None)])
+
+    def test_agent_record_right_after_the_hook_is_skipped(self):
+        self.put(self.REQ)
+        self.post()
+        result = self.cli("audit", "ARTIFACT_CREATED", "stage=requirements-analysis", f"path={self.REQ}")
+        self.assertIn(b"already recorded", result.stderr)
+        self.assertEqual(len(self.artifacts()), 1)
+
+    def test_unit_stage_and_questions_files_get_their_owner(self):
+        self.put("construction/orders/code-generation/code-summary.md")
+        self.put("construction/orders/code-generation-questions.md")
+        self.put("inception/user-stories-questions.md")
+        self.put("ideation/feasibility.md")
+        self.post()
+        self.assertEqual(sorted(self.artifacts()), sorted([
+            ("ARTIFACT_CREATED", "code-generation", "orders", "construction/orders/code-generation/code-summary.md", "hook"),
+            ("ARTIFACT_CREATED", "code-generation", "orders", "construction/orders/code-generation-questions.md", "hook"),
+            ("ARTIFACT_CREATED", "user-stories", None, "inception/user-stories-questions.md", "hook"),
+            ("ARTIFACT_CREATED", "feasibility", None, "ideation/feasibility.md", "hook"),
+        ]))
+
+    def test_files_outside_stage_folders_are_ignored(self):
+        self.put("reviews/requirements-analysis.md")
+        self.put("inception/traceability.json", "{}")
+        self.put("inception/notes.md")
+        self.put("inception/requirements-analysis/.draft.md")
+        (self.intent / "memory.md").write_text("learned\n", encoding="utf-8")
+        self.post()
+        self.assertEqual(self.artifacts(), [])
+
+    def test_files_recorded_before_the_hook_are_only_hashed(self):
+        self.put(self.REQ)
+        self.cli("audit", "ARTIFACT_CREATED", "stage=requirements-analysis", f"path={self.REQ}")
+        (self.intent / ".hook-artifacts.json").unlink(missing_ok=True)
+        self.post()
+        self.assertEqual(len(self.artifacts()), 1)
+
+    def test_shell_edit_of_a_ready_artifact_voids_the_verdict(self):
+        self.put(self.REQ)
+        self.post()
+        self.cli("audit", "REVIEW_REQUESTED", "stage=requirements-analysis")
+        self.cli("audit", "REVIEW_VERDICT", "stage=requirements-analysis", "verdict=READY")
+        self.assertDenied(self.guard(self.write(str(self.intent / self.REQ))), "READY")
+        self.put(self.REQ, "# Edited by a shell command\n")
+        self.post(self.bash("echo x >> requirements.md"))
+        self.assertEqual(self.artifacts()[-1][0], "ARTIFACT_UPDATED")
+        self.assertAllowed(self.guard(self.write(str(self.intent / self.REQ))))
+
+    def test_stop_records_too_and_hosts_print_nothing(self):
+        self.put(self.REQ)
+        for host in ("codex", "cursor", "copilot", "kiro"):
+            self.assertEqual(self.post({"hook_event_name": "afterFileEdit"}, host=host).stdout, b"")
+        self.put("inception/user-stories/stories.md")
+        self.post(command="stop")
+        self.assertEqual([a[3] for a in self.artifacts()], [self.REQ, "inception/user-stories/stories.md"])
+
+    def test_can_be_turned_off(self):
+        self.set_hooks("artifact-record: off")
+        self.put(self.REQ)
+        self.post()
+        self.assertEqual(self.artifacts(), [])
+
+    def test_no_intent_does_nothing(self):
+        empty = Path(self._tmp.name) / "empty"
+        empty.mkdir()
+        result = subprocess.run([sys.executable, str(GUARD), "post-tool"], input=json.dumps({"cwd": str(empty)}).encode(),
+                                capture_output=True, env=_env())
+        self.assertEqual((result.returncode, result.stdout), (0, b""))
+
+
 if __name__ == "__main__":
     unittest.main()

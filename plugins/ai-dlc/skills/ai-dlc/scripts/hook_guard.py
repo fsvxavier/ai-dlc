@@ -15,8 +15,13 @@ enforces it where the host can run one. Subcommands (the hook payload arrives as
       install-guard     a system package install (sudo, apt-get, brew, npm -g, ...) that the
                         person has not approved into the plan.
   pre-write             Same as `pre-tool --host claude` (kept for older hook files).
-  stop                  Print the validate-state findings as a reminder. Never blocks. The same
-                        findings are repeated at most STOP_REPEAT_LIMIT times in a row (stop-reminder).
+  post-tool [--host H]  After a tool runs (artifact-record). Compares the artifact files of the
+                        active intent with the hashes it saw last time and records
+                        ARTIFACT_CREATED or ARTIFACT_UPDATED (with `by=hook`) for each file that
+                        is new or changed and that the agent did not record itself. Prints nothing.
+  stop                  Run artifact-record once more, then print the validate-state findings as a
+                        reminder. Never blocks. The same findings are repeated at most
+                        STOP_REPEAT_LIMIT times in a row (stop-reminder).
 
 Hosts (--host) differ only in the payload names and the deny format:
   claude, codex   {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", ...}}
@@ -46,7 +51,9 @@ PLAN_APPROVAL_OFF = "off"
 LEAN_SCOPE = "lean"
 HOSTS = ("claude", "codex", "copilot", "cursor", "kiro")
 GUARDS = ("human-turn", "write-guard", "audit-guard", "artifact-freeze", "review-scope",
-          "install-guard", "stop-reminder")
+          "install-guard", "artifact-record", "stop-reminder")
+ARTIFACT_EVENTS = ("ARTIFACT_CREATED", "ARTIFACT_UPDATED")
+ARTIFACT_BASELINE = ".hook-artifacts.json"
 
 WRITE_TOOLS = {"edit", "write", "multiedit", "notebookedit", "create", "fs_write", "apply_patch",
                "str_replace_editor", "str_replace_based_edit_tool"}
@@ -445,6 +452,141 @@ def deny(host: str, reason: str) -> int:
 
 
 # --------------------------------------------------------------------------
+# Artifact recording (after a tool runs)
+# --------------------------------------------------------------------------
+
+def _stage_slugs(stages: Iterable) -> Dict[str, Set[str]]:
+    by_phase: Dict[str, Set[str]] = {}
+    for stage in stages:
+        if stage.phase:
+            by_phase.setdefault(stage.phase, set()).add(stage.slug)
+    return by_phase
+
+
+def artifact_owner(parts: Tuple[str, ...], slugs: Dict[str, Set[str]]) -> Optional[Tuple[str, Optional[str]]]:
+    """(stage, unit) that owns a file at these intent-relative path parts, or None when it is not an artifact.
+
+    Artifacts live in `<phase>/<stage>/...`, `<phase>/<stage>.md`, `<phase>/<stage>-questions.md`, and for a
+    Unit in `construction/<unit>/<stage>/...` or `construction/<unit>/<stage>-questions.md`.
+    """
+    if len(parts) < 2 or parts[0] not in slugs:
+        return None
+    phase, rest, unit = parts[0], parts[1:], None
+    known = slugs[phase]
+    if phase == "construction" and len(rest) >= 2 and rest[0] not in known:
+        unit, rest = rest[0], rest[1:]
+    if len(rest) >= 2:
+        return (rest[0], unit) if rest[0] in known else None
+    name = rest[0]
+    if not name.endswith(".md"):
+        return None
+    stem = name[:-3]
+    if stem.endswith("-questions"):
+        stem = stem[: -len("-questions")]
+    return (stem, unit) if stem in known else None
+
+
+def _sha256(path: Path) -> Optional[str]:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def artifact_files(intent: Path, slugs: Dict[str, Set[str]]) -> Dict[str, Tuple[str, Optional[str], str]]:
+    """Intent-relative POSIX path -> (stage, unit, sha256) for every artifact file of the intent."""
+    found: Dict[str, Tuple[str, Optional[str], str]] = {}
+    for phase in sorted(slugs):
+        folder = intent / phase
+        if not folder.is_dir():
+            continue
+        for current, dirs, files in os.walk(folder):
+            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+            for name in sorted(files):
+                if name.startswith("."):
+                    continue
+                path = Path(current) / name
+                parts = path.relative_to(intent).parts
+                owner = artifact_owner(parts, slugs)
+                digest = _sha256(path) if owner else None
+                if owner and digest:
+                    found["/".join(parts)] = (owner[0], owner[1], digest)
+    return found
+
+
+def _load_baseline(intent: Path) -> Tuple[Optional[int], Dict[str, str]]:
+    try:
+        data = json.loads((intent / ARTIFACT_BASELINE).read_text(encoding="utf-8"))
+        hashes = data.get("hashes")
+        count = data.get("audit_entries")
+        if isinstance(hashes, dict) and isinstance(count, int):
+            return count, {str(k): str(v) for k, v in hashes.items()}
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None, {}
+
+
+def _save_baseline(intent: Path, count: int, hashes: Dict[str, str]) -> None:
+    try:
+        (intent / ARTIFACT_BASELINE).write_text(
+            json.dumps({"audit_entries": count, "hashes": hashes}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _recorded_paths(entries: Iterable, root: Path, intent: Path) -> Set[Path]:
+    """Resolved paths named by ARTIFACT_* entries (relative to the intent or to the project root)."""
+    paths: Set[Path] = set()
+    for entry in entries:
+        value = entry.fields.get("path") if entry.event in ARTIFACT_EVENTS else None
+        if value:
+            paths.add(_resolve(intent, value))
+            paths.add(_resolve(root, value))
+    return paths
+
+
+def record_artifacts(root: Path) -> List[str]:
+    """Record the artifact writes the agent left unrecorded. Returns the `EVENT path` lines it recorded.
+
+    A file the agent already recorded since the last scan is only re-hashed. A file seen for the first time
+    that already has an ARTIFACT_* record (an intent from before the hook) is only hashed, since what changed
+    cannot be known. Deleted files are dropped from the baseline.
+    """
+    import aidlc  # same folder as this script
+
+    intent = aidlc.resolve_intent(root)
+    if not guard_enabled(intent, "artifact-record"):
+        return []
+    audit = intent / "audit.md"
+    entries = aidlc.read_audit(audit) if audit.is_file() else []
+    seen_count, baseline = _load_baseline(intent)
+    since = entries[seen_count:] if seen_count is not None and seen_count <= len(entries) else []
+    recorded_ever = _recorded_paths(entries, root, intent)
+    recorded_since = _recorded_paths(since, root, intent)
+    files = artifact_files(intent, _stage_slugs(aidlc.load_stages(aidlc.DEFAULT_SKILL_DIR)))
+    done: List[str] = []
+    hashes: Dict[str, str] = {}
+    for rel, (slug, unit, digest) in files.items():
+        hashes[rel] = digest
+        target = (intent / rel).resolve()
+        if baseline.get(rel) == digest or target in recorded_since:
+            continue
+        if rel not in baseline and target in recorded_ever:
+            continue
+        event = "ARTIFACT_UPDATED" if target in recorded_ever or rel in baseline else "ARTIFACT_CREATED"
+        args = ["audit", event, "--root", str(root), f"stage={slug}"]
+        args += [f"unit={unit}"] if unit else []
+        args += [f"path={rel}", "by=hook"]
+        if aidlc.main(args) == 0:
+            done.append(f"{event} {rel}")
+        else:
+            hashes.pop(rel)  # not recorded: try again on the next scan
+    count = len(aidlc.read_audit(audit)) if audit.is_file() else 0
+    _save_baseline(intent, count, hashes)
+    return done
+
+
+# --------------------------------------------------------------------------
 # Stop reminder
 # --------------------------------------------------------------------------
 
@@ -468,6 +610,10 @@ def stop(root: Path) -> None:
     import aidlc  # same folder as this script
 
     intent = aidlc.resolve_intent(root)
+    try:
+        record_artifacts(root)
+    except Exception:  # recording is best effort; the reminder still runs
+        pass
     if not guard_enabled(intent, "stop-reminder"):
         return
     state = aidlc.read_state(intent / "aidlc-state.md")
@@ -499,7 +645,7 @@ def _host(argv: List[str]) -> Optional[str]:
 
 
 def main(argv: List[str]) -> int:
-    if len(argv) < 2 or argv[1] not in ("stop", "pre-write", "pre-tool"):
+    if len(argv) < 2 or argv[1] not in ("stop", "pre-write", "pre-tool", "post-tool"):
         return 0
     host = _host(argv[2:])
     if host is None:
@@ -509,6 +655,9 @@ def main(argv: List[str]) -> int:
         root = _root(payload)
         if argv[1] == "stop":
             stop(root)
+            return 0
+        if argv[1] == "post-tool":
+            record_artifacts(root)
             return 0
         reason = pre_tool_reason(payload, root)
     except BaseException:  # a hook must never fail the tool: SystemExit from aidlc included

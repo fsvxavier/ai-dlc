@@ -50,7 +50,7 @@ leaves it out of the incremental scopes and `express`. Otherwise skip it with
 
 **Operation opt-in.** A live target is an environment, a production system or its monitoring. This stage runs a
 deploy, provision, apply, migration, load test or live query only when `aidlc-state.md` contains the line
-`operation_opt_in: true`. The person sets that line only after an explicit yes to the opt-in question (Step 2).
+`operation_opt_in: true`. The line is written only after the person answers A to the opt-in question (Step 2). The person can withdraw consent at any time. Then set `operation_opt_in: false` in `aidlc-state.md`, record `DECISION_RECORDED stage=environment-provisioning question_kind=operation-opt-in decision=revoke`, and run no further live step.
 If the line is absent and this stage would act on a live target, ask that question, unless an earlier Operation
 stage already logged `DECISION_RECORDED` with `question_kind=operation-opt-in`, and keep that decision. Without the
 line, this stage writes documents and configuration only, and its completion message names each step that did not run.
@@ -75,7 +75,7 @@ line, this stage writes documents and configuration only, and its completion mes
    specification says, whether the network boundaries and access rules are right, whether secrets are injected from
    the secret store by their names, and whether connectivity between environments is validated. When the opt-in
    question is due, add it as `## Question N: Operation opt-in` with these options:
-   `A) Yes, this stage may run its live steps for this intent (records the operation opt-in)`,
+   `A) Yes, the operation stages may run their live steps for this intent: provision or change environments, deploy, run migrations and smoke tests, apply monitoring changes, run load tests, and read live monitoring, billing and drift data (records the operation opt-in)`,
    `B) No, documents and configuration only (Recommended)`, and `X) Other (please specify)`. Say in the question
    that only A sets the opt-in, and that any other answer leaves the line unset.
    Ask in the file, not in the chat. End your turn and wait. When the person replies, record their words verbatim at
@@ -87,7 +87,7 @@ line, this stage writes documents and configuration only, and its completion mes
    on A, record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=environment-provisioning question_kind=operation-opt-in decision=yes`
    and add the line `operation_opt_in: true` under `## Current Status` in `aidlc-state.md`;
    on B, record the same event with `decision=no` and leave the line unset;
-   on X, record it with `decision=other`, leave the line unset, and ask what the person meant.
+   on X, record it with `decision=other`, leave the line unset, and ask a follow-up question (a new `## Question N`). Record the clarified answer the same way as A or B.
    Flag vague answers and contradictions. For each one, append a new `## Question N` (never rewrite an earlier one).
    End your turn and wait. At the start of your next turn, record the reply verbatim with
    `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record
@@ -101,10 +101,9 @@ line, this stage writes documents and configuration only, and its completion mes
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=environment-provisioning`.
 
 5. Confirm the target before any command that changes an environment. Only when `operation_opt_in: true` is set:
-   run the platform's identity check from the shell this agent uses, with the profile and region the pipeline names.
-   If it succeeds, go on. If it fails (no credentials, an expired token, a missing profile), do not provision. Ask one
-   question that states the failure in the error's own words and the fix (sign in again for that profile, or make the
-   profile and region visible to the shell), then check again after the answer. Record only the last four characters of
+   run the platform's identity check from the shell this agent uses, with the credentials context and target the pipeline names.
+   If it succeeds, go on. If it fails (no credentials, an expired token, a missing credentials context), do not provision. Ask one
+   question that states the failure in the error's own words and the fix (sign in again for that credentials context, or make the credentials context and target visible to the shell), then check again after the answer. Record only the last four characters of
    an account identifier, and the role or user name. If the platform's CLI is not installed, record the check as
    `not available`. Never install it.
 

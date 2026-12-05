@@ -84,7 +84,7 @@ it, ask in Step 2. Name a platform only as the person or the repository names it
    out in `references/protocol/questions.md`: lettered options, `X) Other (please specify)` last, a `(Recommended)`
    marker on one option and a blank `[Answer]:`. Ask about: the deployment strategy (rolling, blue/green or canary);
    the environment promotion gates (development, staging, production); the approvals that production needs; the
-   rollback procedure; and the feature flag mechanism (a flag service the team already runs, or configuration files).
+   rollback procedure; the deploy command or commands the pipeline runs; and the feature flag mechanism (a flag service the team already runs, or configuration files).
    Ask in the file, not in the chat. End your turn and wait. When the person replies, record their words verbatim at
    the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook
    already recorded it). Never record a HUMAN_TURN you did not receive.
@@ -111,8 +111,7 @@ it, ask in Step 2. Name a platform only as the person or the repository names it
      and `## Feature Flags`.
    - `operation/deployment-pipeline/rollback-runbook.md`, with `## Trigger Conditions`, `## Rollback Steps` and `## Verification`.
    - The pipeline definition file itself is application configuration. Write it in the workspace root, where the
-     repository's CI/CD tool expects it, never under `aidlc/`. Every command in it is one recorded in `aidlc-state.md`
-     or in the verification command of `bolt-plan.md`. It reads each secret from the secret store by name. Never write
+     repository's CI/CD tool expects it, never under `aidlc/`. The agent does not commit, push or trigger the pipeline; Deployment Execution does that under the operation opt-in. Every command in it is one recorded in `aidlc-state.md`, one in the verification command of `inception/delivery-planning/bolt-plan.md`, or one the person gave in the answers. It reads each secret from the secret store by name. Never write
      a secret value, an account identifier or an endpoint that carries credentials into any file.
 
 6. Check the document sensors under `## Sensors` and fix every finding before the gate.

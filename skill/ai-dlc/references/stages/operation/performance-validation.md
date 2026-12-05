@@ -57,7 +57,7 @@ If no deployed target exists, this stage reports skipped with that reason.
 
 **Operation opt-in.** A live target is an environment, a production system or its monitoring. This stage runs a load
 test, or queries live monitoring during one, only when `aidlc-state.md` contains the line `operation_opt_in: true`.
-The person sets that line only after an explicit yes to the opt-in question (Step 2). If the line is absent and this
+The line is written only after the person answers A to the opt-in question (Step 2). The person can withdraw consent at any time. Then set `operation_opt_in: false` in `aidlc-state.md`, record `DECISION_RECORDED stage=performance-validation question_kind=operation-opt-in decision=revoke`, and run no further live step. If the line is absent and this
 stage would act on a live target, ask that question, unless an earlier Operation stage already logged `DECISION_RECORDED`
 with `question_kind=operation-opt-in`, and keep that decision. Without the line, this stage writes the plan and the
 matrix only, and its completion message names each step that did not run.
@@ -81,8 +81,8 @@ matrix only, and its completion message names each step that did not run.
    and a blank `[Answer]:`. Ask about: the traffic patterns (steady state, peak, burst); the latency targets at the percentiles the
    requirements name; the throughput the system must sustain; the likely bottlenecks; and which environment the tests may use. When
    the opt-in question is due, add it as `## Question N: Operation opt-in` with these options:
-   `A) Yes, this stage may run its load tests against the environment for this intent (records the operation opt-in)`,
-   `B) No, plan and matrix only (Recommended)`, and `X) Other (please specify)`. Say in the question that only A sets the opt-in,
+   `A) Yes, the operation stages may run their live steps for this intent: provision or change environments, deploy, run migrations and smoke tests, apply monitoring changes, run load tests, and read live monitoring, billing and drift data (records the operation opt-in)`,
+   `B) No, documents and configuration only (Recommended)`, and `X) Other (please specify)`. Say in the question that only A sets the opt-in,
    and that any other answer leaves the line unset.
    Ask in the file, not in the chat. End your turn and wait. When the person replies, record their words verbatim at the start of
    your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never
@@ -93,7 +93,7 @@ matrix only, and its completion message names each step that did not run.
    on A, record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=performance-validation question_kind=operation-opt-in decision=yes`
    and add the line `operation_opt_in: true` under `## Current Status` in `aidlc-state.md`;
    on B, record the same event with `decision=no` and leave the line unset;
-   on X, record it with `decision=other`, leave the line unset, and ask what the person meant.
+   on X, record it with `decision=other`, leave the line unset, and ask a follow-up question (a new `## Question N`). Record the clarified answer the same way as A or B.
    Flag vague answers and contradictions. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and
    wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
    (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. A blanket reply such as "go with the
@@ -153,7 +153,7 @@ the gate options and the event names.
 - `python3 <skill>/scripts/aidlc.py sensor required-sections operation/performance-validation/<artifact>.md --sections "<heading>" ...`
   for each of the three documents, with the headings under `required_sections` in this file's frontmatter.
 - `python3 <skill>/scripts/aidlc.py sensor upstream-coverage operation/performance-validation/nfr-validation-matrix.md --upstream construction/<unit>/nfr-requirements/performance-requirements.md construction/<unit>/nfr-requirements/scalability-requirements.md`
-  with one pair of `--upstream` paths for each Unit that has those files. Every NFR ID they define must be cited in the matrix.
+  with both files of each Unit that has them listed after a single `--upstream` (the flag keeps only its last occurrence). Every NFR ID they define must be cited in the matrix.
 - No row has a `Pending` verdict. This is checked by hand.
 
 ## Learn

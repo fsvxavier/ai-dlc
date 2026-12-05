@@ -539,7 +539,8 @@ class TestStageSet(unittest.TestCase):
             for upstream in stage.requires_stage:
                 self.assertIn(upstream, self.slugs, msg=f"{stage.slug} requires {upstream}")
 
-    def test_required_consumes_have_producer(self):
+    def test_required_consumes_have_a_producer_in_any_scope(self):
+        """Scope-agnostic: a required consume has a producer somewhere in the stage set, whatever the scope."""
         produced = set()
         for stage in self.stages:
             produced.update(stage.produces)
@@ -558,10 +559,30 @@ class TestOperationStageRules(unittest.TestCase):
     not show that an agent follows it.
     """
 
-    ACTION_STEP = re.compile(r"^\d+\. (?:\*\*)?(Deploy|Provision|Apply|Migrate|Push|Execute|Run|Roll back)\b")
+    ACTION_STEP = re.compile(
+        r"^\d+\. (?:\*\*)?(Deploy|Provision|Apply|Migrate|Push|Execute|Run|Roll back|Read|Query|Load)\b"
+    )
     CODE_SPAN = re.compile(r"`([^`]*)`")
+    OPTION_LABEL = re.compile(r"[A-Z]\) ")
     ACTION_WORD = re.compile(r"\b(deploy|apply|provision|migrate|destroy)\b", re.IGNORECASE)
     OPT_IN_CONDITION = "operation_opt_in: true"
+    GUARD = "Only when `operation_opt_in: true` is set"
+    # Option A and B are the same in every live stage: the consent is intent-wide and lists every live action.
+    OPT_IN_A = (
+        "A) Yes, the operation stages may run their live steps for this intent: provision or change environments, "
+        "deploy, run migrations and smoke tests, apply monitoring changes, run load tests, and read live monitoring, "
+        "billing and drift data (records the operation opt-in)"
+    )
+    OPT_IN_B = "B) No, documents and configuration only (Recommended)"
+    REVOKE = (
+        "The person can withdraw consent at any time. Then set `operation_opt_in: false` in `aidlc-state.md`, "
+        "record `DECISION_RECORDED stage={slug} question_kind=operation-opt-in decision=revoke`, "
+        "and run no further live step."
+    )
+    OTHER = (
+        "on X, record it with `decision=other`, leave the line unset, and ask a follow-up question "
+        "(a new `## Question N`). Record the clarified answer the same way as A or B."
+    )
 
     def setUp(self):
         self.bodies = {}
@@ -588,11 +609,75 @@ class TestOperationStageRules(unittest.TestCase):
         for slug, body in self.bodies.items():
             for step in _steps(body):
                 text = _normalized(step)
-                in_code = any(self.ACTION_WORD.search(span) for span in self.CODE_SPAN.findall(text))
+                # A lettered option (`A) ...`) names an action the person may allow; it is not an action step.
+                spans = [span for span in self.CODE_SPAN.findall(text) if not self.OPTION_LABEL.match(span)]
+                in_code = any(self.ACTION_WORD.search(span) for span in spans)
                 is_action = bool(self.ACTION_STEP.match(text)) or in_code
                 if is_action:
                     self.assertIn(self.OPT_IN_CONDITION, text,
                                   msg=f"{slug}: action step without the opt-in: {text[:70]!r}")
+
+    def test_each_live_stage_guards_its_live_steps_by_opening_with_the_condition(self):
+        for slug in OPERATION_LIVE:
+            guarded = [_normalized(s) for s in _steps(self.bodies[slug]) if self.GUARD in _normalized(s)]
+            self.assertGreaterEqual(len(guarded), 1, msg=f"{slug}: no guarded live step")
+            for text in guarded:
+                after_title = re.sub(r"^\d+\. ", "", text).partition(". ")[2]
+                self.assertTrue(after_title.startswith(self.GUARD),
+                                msg=f"{slug}: guard is not the opening of the step: {text[:70]!r}")
+
+    def test_opt_in_options_are_intent_wide_in_every_live_stage(self):
+        for slug in OPERATION_LIVE:
+            text = _normalized(self.bodies[slug])
+            self.assertIn(self.OPT_IN_A, text, msg=slug)
+            self.assertIn(self.OPT_IN_B, text, msg=slug)
+
+    def test_opt_in_revocation_in_every_live_stage(self):
+        for slug in OPERATION_LIVE:
+            self.assertIn(self.REVOKE.format(slug=slug), _normalized(self.bodies[slug]), msg=slug)
+
+    def test_opt_in_other_answer_asks_a_follow_up(self):
+        for slug in OPERATION_LIVE:
+            self.assertIn(self.OTHER, _normalized(self.bodies[slug]), msg=slug)
+
+    def test_opt_in_line_is_written_only_after_a_yes(self):
+        for slug in OPERATION_LIVE:
+            self.assertIn("The line is written only after the person answers A to the opt-in question",
+                          _normalized(self.bodies[slug]), msg=slug)
+        for slug, body in self.bodies.items():
+            self.assertNotIn("The person sets that line", body, msg=slug)
+
+    def test_no_profile_and_region_wording(self):
+        for slug, body in self.bodies.items():
+            self.assertNotIn("profile and region", body, msg=slug)
+        for slug in ("environment-provisioning", "deployment-execution"):
+            self.assertIn("the credentials context and target the pipeline names",
+                          _normalized(self.bodies[slug]), msg=slug)
+
+    def test_upstream_sensors_list_every_unit_after_one_flag(self):
+        for slug in ("observability-setup", "performance-validation"):
+            sensors = _normalized(_section(self.bodies[slug], "Sensors", "Learn"))
+            self.assertIn("after a single `--upstream` (the flag keeps only its last occurrence)", sensors, msg=slug)
+            self.assertNotIn("one `--upstream` path for each", sensors, msg=slug)
+            self.assertNotIn("one pair of `--upstream` paths", sensors, msg=slug)
+
+    def test_deployment_pipeline_asks_for_the_deploy_command_and_uses_the_full_bolt_plan_path(self):
+        body = _normalized(self.bodies["deployment-pipeline"])
+        self.assertIn("the deploy command or commands the pipeline runs", body)
+        self.assertIn("Every command in it is one recorded in `aidlc-state.md`, one in the verification command "
+                      "of `inception/delivery-planning/bolt-plan.md`, or one the person gave in the answers.", body)
+        self.assertNotIn("`bolt-plan.md`", self.bodies["deployment-pipeline"])
+
+    def test_deployment_pipeline_never_triggers_the_pipeline(self):
+        self.assertIn("The agent does not commit, push or trigger the pipeline; Deployment Execution does that "
+                      "under the operation opt-in.", _normalized(self.bodies["deployment-pipeline"]))
+
+    def test_deployment_execution_smoke_checks_come_from_the_strategy_or_the_answers(self):
+        body = _normalized(self.bodies["deployment-execution"])
+        self.assertNotIn("from `smoke-test-results.md`", body)
+        self.assertIn("Run the smoke checks that `operation/deployment-pipeline/deployment-strategy.md` names "
+                      "or the answers give, and record each result in `operation/deployment-execution/"
+                      "smoke-test-results.md`.", body)
 
     def test_doc_guard_artifacts_never_hold_secrets_or_account_identifiers(self):
         for slug, body in self.bodies.items():

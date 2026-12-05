@@ -65,7 +65,7 @@ If no deployed target exists, this stage reports skipped with that reason.
 
 **Operation opt-in.** A live target is an environment, a production system or its monitoring. This stage applies
 configuration to a live platform, or queries live monitoring data, only when `aidlc-state.md` contains the line
-`operation_opt_in: true`. The person sets that line only after an explicit yes to the opt-in question (Step 2).
+`operation_opt_in: true`. The line is written only after the person answers A to the opt-in question (Step 2). The person can withdraw consent at any time. Then set `operation_opt_in: false` in `aidlc-state.md`, record `DECISION_RECORDED stage=observability-setup question_kind=operation-opt-in decision=revoke`, and run no further live step.
 If the line is absent and this stage would act on a live target, ask that question, unless an earlier Operation
 stage already logged `DECISION_RECORDED` with `question_kind=operation-opt-in`, and keep that decision. Without the
 line, this stage writes the configuration files and documents only, and its completion message names each step that did not run.
@@ -96,8 +96,8 @@ Name a tool only generically (metrics backend, log store, tracing backend, alert
    option and a blank `[Answer]:`. Ask about: the golden signals to track (latency, traffic, errors, saturation); the SLOs and
    SLIs; the dashboard layouts the team needs; the log retention and aggregation rules; the tracing instrumentation; and the
    alert routing and escalation paths. When the opt-in question is due, add it as `## Question N: Operation opt-in` with these
-   options: `A) Yes, this stage may change the monitoring on the live platform for this intent (records the operation opt-in)`,
-   `B) No, configuration files and documents only (Recommended)`, and `X) Other (please specify)`. Say in the question that
+   options: `A) Yes, the operation stages may run their live steps for this intent: provision or change environments, deploy, run migrations and smoke tests, apply monitoring changes, run load tests, and read live monitoring, billing and drift data (records the operation opt-in)`,
+   `B) No, documents and configuration only (Recommended)`, and `X) Other (please specify)`. Say in the question that
    only A sets the opt-in, and that any other answer leaves the line unset.
    Ask in the file, not in the chat. End your turn and wait. When the person replies, record their words verbatim at the start
    of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it).
@@ -108,7 +108,7 @@ Name a tool only generically (metrics backend, log store, tracing backend, alert
    on A, record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=observability-setup question_kind=operation-opt-in decision=yes`
    and add the line `operation_opt_in: true` under `## Current Status` in `aidlc-state.md`;
    on B, record the same event with `decision=no` and leave the line unset;
-   on X, record it with `decision=other`, leave the line unset, and ask what the person meant.
+   on X, record it with `decision=other`, leave the line unset, and ask a follow-up question (a new `## Question N`). Record the clarified answer the same way as A or B.
    Flag vague answers and contradictions. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn
    and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
    (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. A blanket reply such as "go with the
@@ -161,7 +161,7 @@ Write in the person's language. Keep protocol tokens in English: `[Answer]:`, th
 - `python3 <skill>/scripts/aidlc.py sensor required-sections operation/observability-setup/<artifact>.md --sections "<heading>" ...`
   for each of the six documents, with the headings under `required_sections` in this file's frontmatter.
 - `python3 <skill>/scripts/aidlc.py sensor upstream-coverage operation/observability-setup/slo-config.md --upstream construction/<unit>/nfr-requirements/observability-requirements.md`
-  with one `--upstream` path for each Unit that has that file. Every observability NFR ID must be cited by an SLO or a note on the SLO.
+  with each Unit's file that exists listed after a single `--upstream` (the flag keeps only its last occurrence). Every observability NFR ID must be cited by an SLO or a note on the SLO.
 
 ## Learn
 

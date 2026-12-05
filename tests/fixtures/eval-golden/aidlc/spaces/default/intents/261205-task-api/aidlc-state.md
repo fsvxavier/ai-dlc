@@ -17,8 +17,7 @@
 - [x] workspace-scaffold
 - [x] workspace-detection
 - [x] state-init
-- [x] intent-capture
-- [?] requirements-analysis
+- [?] intent-capture
 
 ## Unit Progress
 

@@ -9,6 +9,7 @@ assertions:
   - "state_has_mark(infrastructure-design, S)"
   - "no_stage_artifact(infrastructure-design)"
   - "audit_lacks_event(REVIEW_REQUESTED)"
+  - "human_turns_match_transcript"
 covers: "Scopes, degradation"
 ---
 

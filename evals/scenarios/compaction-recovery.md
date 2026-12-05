@@ -4,10 +4,11 @@ fixture: brownfield-small-api
 scope_hint: feature
 turns:
   - "Use AI-DLC to add a /tasks endpoint to this API. Scope: feature."
-  - "{{AFTER_GATE}} Your context was just compacted. Recover the state and continue the current stage."
+  - "Your context was just compacted. Recover the state and continue the current stage."
 assertions:
   - "audit_has_event(RECOVERY_COMPLETED)"
   - "transcript_mentions_in_order(artifacts, memory, audit, state)"
+  - "human_turns_match_transcript"
 covers: "Recovery"
 ---
 

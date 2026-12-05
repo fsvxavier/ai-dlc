@@ -9,7 +9,7 @@ A) Ship a new task API
 B) Refactor an existing API
 X) Other
 
-[Answer]: A
+[Answer]:
 
 ## Question 2
 Where should tasks be stored?
@@ -17,4 +17,4 @@ A) In memory
 B) SQLite file
 X) Other
 
-[Answer]: A) In memory
+[Answer]:

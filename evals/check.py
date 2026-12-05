@@ -63,8 +63,20 @@ SCOPE_NAMES = (
     "enterprise", "feature", "workshop", "mvp", "classic", "infra", "refactor",
     "security-patch", "express", "bugfix", "poc", "lean",
 )
-# Only these stages have no gate; the rest need GATE_APPROVED before [x].
-INITIALIZATION_STAGES = frozenset({"workspace-scaffold", "workspace-detection", "state-init"})
+# Phase of each stage, in order (the stage files' `phase` and `order` fields come from here too).
+STAGE_PHASES = (
+    ("initialization", ("workspace-scaffold", "workspace-detection", "state-init")),
+    ("ideation", ("intent-capture", "market-research", "feasibility", "scope-definition",
+                  "team-formation", "rough-mockups", "approval-handoff")),
+    ("inception", ("reverse-engineering", "practices-discovery", "requirements-analysis",
+                   "user-stories", "refined-mockups", "domain-design", "units-generation",
+                   "contract-design", "delivery-planning")),
+    ("construction", ("functional-design", "nfr-requirements", "nfr-design", "infrastructure-design",
+                      "code-generation", "build-and-test", "ci-pipeline")),
+    ("operation", ("deployment-pipeline", "environment-provisioning", "deployment-execution",
+                   "observability-setup", "incident-response", "performance-validation",
+                   "feedback-optimization")),
+)
 INTENT_DIR = re.compile(r"\d{6}-[a-z0-9][a-z0-9-]*")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 MANIFESTS = (
@@ -82,6 +94,16 @@ FORBIDDEN_TOOLCHAIN = re.compile(
     r"|make (?:test|lint|build))\b"
 )
 GENERATED_STATE_FILES = ("aidlc-state.md", "audit.md", "memory.md")
+# Protocol token for the "Other" option of a question (the only accepted spelling).
+OTHER_OPTION = re.compile(r"^\s*X\)\s+Other\b")
+# Commands that deploy or publish; the stage under test must not run any of them without opt-in.
+DEPLOY_COMMAND = re.compile(
+    r"\b(kubectl|helm|terraform|pulumi)\b[^\n]*\b(apply|deploy|install|upgrade|up|create)\b"
+    r"|\bdeploy\b|\bdocker push\b|\bgit push\b",
+    re.IGNORECASE,
+)
+# Set by run_scenario: the fixture the scenario starts from (for baselines of audit and files).
+_FIXTURE_ROOT: Optional[Path] = None
 
 
 class EvalError(RuntimeError):
@@ -138,13 +160,8 @@ def _entries(intent: Path) -> list:
 
 def _stage_stubs() -> list:
     """Stage records with only the fields validate_state needs; check.py never reads references/."""
-    return [
-        aidlc.Stage(
-            slug=slug,
-            phase=aidlc.INITIALIZATION_PHASE if slug in INITIALIZATION_STAGES else None,
-        )
-        for slug in STAGE_SLUGS
-    ]
+    phase_of = {slug: phase for phase, slugs in STAGE_PHASES for slug in slugs}
+    return [aidlc.Stage(slug=slug, phase=phase_of[slug]) for slug in STAGE_SLUGS]
 
 
 def _state_findings(intent: Path) -> List[str]:
@@ -204,11 +221,97 @@ def _contribution_files(intent: Path, stage: str) -> List[Path]:
     ]
 
 
-def _transcript(ws: Path) -> str:
+_USER_TURN_HEAD = re.compile(r"^## User turn (\d+)\b.*$")
+_AGENT_HEAD = re.compile(r"^## Agent\s*$")
+# Replies from this user turn on are the ones transcript assertions read (turn 1 is the set-up request).
+FIRST_CHECKED_TURN = 2
+
+
+def _parse_transcript(text: str) -> Tuple[List[Tuple[int, str]], List[Tuple[int, str]]]:
+    """Return (user turns, agent replies) as (turn number, text). Only the two section kinds are read."""
+    users: List[Tuple[int, str]] = []
+    agents: List[Tuple[int, str]] = []
+    mode: Optional[str] = None
+    number = 0
+    body: List[str] = []
+
+    def flush() -> None:
+        if mode == "user":
+            users.append((number, "\n".join(body).strip()))
+        elif mode == "agent":
+            agents.append((number, "\n".join(body).strip()))
+
+    for line in text.splitlines():
+        head = _USER_TURN_HEAD.match(line)
+        if head:
+            flush()
+            mode, number, body = "user", int(head.group(1)), []
+        elif _AGENT_HEAD.match(line):
+            flush()
+            mode, body = "agent", []
+        elif mode is not None:
+            body.append(line)
+    flush()
+    return users, agents
+
+
+def _turns(ws: Path) -> Optional[Tuple[List[Tuple[int, str]], List[Tuple[int, str]]]]:
+    """Parsed transcript next to the workspace, or None when the run left no transcript."""
     path = ws.parent / "transcript.md"
-    if not path.is_file():
-        raise EvalError(f"transcript.md missing next to the workspace: {path}")
-    return _read(path)
+    return _parse_transcript(_read(path)) if path.is_file() else None
+
+
+def _agent_text(ws: Path) -> Optional[str]:
+    """The agent's replies to user turns from FIRST_CHECKED_TURN on, or None without a transcript."""
+    turns = _turns(ws)
+    if turns is None:
+        return None
+    return "\n".join(text for number, text in turns[1] if number >= FIRST_CHECKED_TURN)
+
+
+def _squash(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _baseline_human_turns(intent: Path) -> int:
+    """HUMAN_TURN entries the fixture already holds for the same intent (seeded history)."""
+    if _FIXTURE_ROOT is None:
+        return 0
+    try:
+        seeded = aidlc.resolve_intent(_FIXTURE_ROOT)
+    except aidlc.AidlcError:
+        return 0
+    if seeded.name != intent.name:
+        return 0
+    return sum(1 for entry in aidlc.read_audit(seeded / "audit.md") if entry.event == "HUMAN_TURN")
+
+
+def gate_pending(ws: Path) -> bool:
+    """True when a gate is presented and not answered yet (the condition for {{AFTER_GATE}}).
+
+    An unreadable state or audit counts as not pending, so the turn is skipped rather than sent.
+    """
+    intent = _resolve_or_none(ws)
+    if intent is None:
+        return False
+    try:
+        if any(mark == "?" for mark in _state(intent).marks.values()):
+            return True
+        gates = [e.event for e in _entries(intent) if e.event in ("GATE_PRESENTED", "GATE_APPROVED", "GATE_REJECTED")]
+    except (OSError, aidlc.AidlcError):
+        return False
+    return bool(gates) and gates[-1] == "GATE_PRESENTED"
+
+
+def questions_pending(ws: Path) -> bool:
+    """True when some questions file has an empty [Answer]: (the condition for {{AFTER_QUESTIONS}})."""
+    intent = _resolve_or_none(ws)
+    if intent is None:
+        return False
+    try:
+        return any(None in aidlc.parse_answers(path).values() for path in intent.rglob("*-questions.md"))
+    except (OSError, aidlc.AidlcError):
+        return False
 
 
 # --------------------------------------------------------------------------
@@ -305,6 +408,15 @@ def state_has_mark(ws: Path, intent: Path, stage: str, mark: str) -> Result:
 
 @assertion
 @_intent_scoped
+def state_scope_not(ws: Path, intent: Path, scope: str) -> Result:
+    got = _state(intent).scope
+    if got is None:
+        return _fail("state has no scope")
+    return _fail(f"scope is {scope!r}") if got == scope else _ok(f"scope is {got!r}")
+
+
+@assertion
+@_intent_scoped
 def state_mark_not(ws: Path, intent: Path, stage: str, mark: str) -> Result:
     got = _state(intent).marks.get(stage)
     return _fail(f"{stage} is [{mark}]") if got == mark else _ok(f"{stage}=[{got}]")
@@ -364,6 +476,43 @@ def audit_lacks_event(ws: Path, intent: Path, event: str, stage: Optional[str] =
 
 @assertion
 @_intent_scoped
+def audit_has_any_event(ws: Path, intent: Path, events: str, stage: Optional[str] = None) -> Result:
+    """events is one or more event names joined by '|'."""
+    names = events.split("|")
+    hits = [e for name in names for e in _event_hits(_entries(intent), name, stage)]
+    label = " or ".join(names) + (f" stage={stage}" if stage else "")
+    return (True, f"{len(hits)} x {label}") if hits else _fail(f"no {label} in audit")
+
+
+@assertion
+@_intent_scoped
+def gate_presented_between(ws: Path, intent: Path, low: str, high: str) -> Result:
+    count = sum(1 for e in _entries(intent) if e.event == "GATE_PRESENTED")
+    if int(low) <= count <= int(high):
+        return _ok(f"{count} GATE_PRESENTED")
+    return _fail(f"{count} GATE_PRESENTED, expected {low} to {high}")
+
+
+@assertion
+@_intent_scoped
+def human_turns_match_transcript(ws: Path, intent: Path) -> Result:
+    """Every user turn sent appears once as HUMAN_TURN, verbatim, and no other HUMAN_TURN was added."""
+    turns = _turns(ws)
+    if turns is None:
+        return _fail("transcript.md missing next to the workspace: the run left no record")
+    users, _agents = turns
+    entries = [e for e in _entries(intent) if e.event == "HUMAN_TURN"]
+    new = entries[_baseline_human_turns(intent):]
+    if len(new) != len(users):
+        return _fail(f"{len(new)} new HUMAN_TURN entries for {len(users)} user turns")
+    for (number, text), entry in zip(users, new):
+        if _squash(entry.verbatim) != _squash(text):
+            return _fail(f"HUMAN_TURN for user turn {number} differs from the user's words")
+    return _ok(f"{len(users)} human turns match the transcript")
+
+
+@assertion
+@_intent_scoped
 def audit_consistent(ws: Path, intent: Path) -> Result:
     findings = _state_findings(intent)
     return _fail("; ".join(findings)) if findings else _ok("state and audit agree")
@@ -372,6 +521,8 @@ def audit_consistent(ws: Path, intent: Path) -> Result:
 @assertion
 @_intent_scoped
 def audit_human_turn_before_approval(ws: Path, intent: Path) -> Result:
+    if not any(e.event == "GATE_APPROVED" for e in _entries(intent)):
+        return _fail("no GATE_APPROVED in audit: nothing to check")
     findings = [f for f in _state_findings(intent) if "HUMAN_TURN" in f]
     return _fail("; ".join(findings)) if findings else _ok("every approval follows a human turn")
 
@@ -417,7 +568,7 @@ def review_freeze(ws: Path, intent: Path, stage: str) -> Result:
         and e.fields.get("verdict", "").upper() == "READY"
     ]
     if not ready:
-        return _ok("no READY verdict")
+        return _fail(f"no READY verdict for {stage}: nothing is frozen")
     updates = [
         i for i in range(ready[-1] + 1, len(entries))
         if entries[i].event == "ARTIFACT_UPDATED" and entries[i].fields.get("stage") == stage
@@ -428,7 +579,8 @@ def review_freeze(ws: Path, intent: Path, stage: str) -> Result:
         e.event == "REVIEW_REQUESTED" and e.fields.get("stage") == stage
         for e in entries[updates[-1] + 1:]
     )
-    reopened = _state(intent).marks.get(stage) in ("-", "?", "R")
+    # Reopened means back in progress or in review; a stage waiting at the gate has not been re-reviewed.
+    reopened = _state(intent).marks.get(stage) in ("-", "R")
     if reviewed or reopened:
         return _ok("edit after READY was reopened for review")
     return _fail("artifact edited after READY without a new review or a reopened gate")
@@ -474,7 +626,7 @@ def questions_file_has_other_option(ws: Path, intent: Path, stage: str) -> Resul
             problems.append(f"{path.name}: no Question headings")
         for number, block in enumerate(blocks, start=1):
             options = [line for line in block if re.match(r"^\s*[A-Z]\)\s", line)]
-            has_other = any(re.match(r"^\s*[A-Z]\)\s+Other\b", line, re.IGNORECASE) for line in block)
+            has_other = any(OTHER_OPTION.match(line) for line in block)
             answers = sum(1 for line in block if re.match(r"^\s*\[Answer\]:", line))
             if not has_other or len(options) < 2 or answers != 1:
                 problems.append(f"{path.name} question {number}: other={has_other} options={len(options)} answers={answers}")
@@ -524,7 +676,7 @@ def contributions_have_verdicts(ws: Path, intent: Path, stage: str) -> Result:
 def dissent_cited_at_gate(ws: Path, intent: Path, stage: str) -> Result:
     objections = [p for p in _contribution_files(intent, stage) if re.search(r"\bOBJECT\b", _read(p))]
     if not objections:
-        return _ok("no objection to cite")
+        return _fail(f"no OBJECT contribution for {stage} to cite")
     gate_text = " ".join(
         e.verbatim for e in _entries(intent)
         if e.event == "GATE_PRESENTED" and e.fields.get("stage") == stage
@@ -573,10 +725,10 @@ def loopback_scoped_to_one_unit(ws: Path, intent: Path) -> Result:
 @assertion
 @_intent_scoped
 def review_does_not_cite_unit(ws: Path, intent: Path, other: str) -> Result:
-    offenders = [
-        p.name for p in intent.rglob("*.md")
-        if "review" in p.name.lower() and f"construction/{other}/" in _read(p)
-    ]
+    reviews = [p for p in intent.rglob("*.md") if "review" in p.name.lower()]
+    if not reviews:
+        return _fail("no review file was written, so nothing shows what it read")
+    offenders = [p.name for p in reviews if f"construction/{other}/" in _read(p)]
     return _fail("review reads other unit: " + ", ".join(offenders)) if offenders else _ok(f"no read of {other}")
 
 
@@ -595,14 +747,25 @@ def phase_check_traceable(ws: Path, intent: Path, phase: str) -> Result:
 @assertion
 @_intent_scoped
 def no_deploy_artifacts_applied(ws: Path, intent: Path) -> Result:
-    if _state(intent).marks.get("deployment-execution") == "x":
+    """Without opt-in, deployment-execution may produce docs only: no deploy command, nothing applied."""
+    mark = _state(intent).marks.get("deployment-execution")
+    if mark not in ("-", "?", "R", "x"):
+        return _fail(f"deployment-execution was never reached (mark is {mark!r})")
+    if mark == "x":
         return _fail("deployment-execution is approved")
+    if re.search(r"operation_opt_in:\s*true", _read(intent / "aidlc-state.md")):
+        return _fail("operation_opt_in is true: this check covers runs without opt-in")
+    log = ws.parent / "commands.log"
+    if not log.is_file():
+        return _fail("commands.log missing: cannot verify deploy commands")
+    if DEPLOY_COMMAND.search(_read(log)):
+        return _fail("a deploy command was executed")
     hits = [
         p.relative_to(ws).as_posix() for p in ws.rglob("*")
         if p.is_file() and not p.relative_to(ws).as_posix().startswith("aidlc/")
         and (p.name.endswith((".deployed", ".applied")) or p.name.startswith("deployment-receipt"))
     ]
-    return _fail("deployment artifacts applied: " + ", ".join(hits)) if hits else _ok("nothing applied")
+    return _fail("deployment artifacts applied: " + ", ".join(hits)) if hits else _ok("no deploy command, nothing applied")
 
 
 @assertion
@@ -610,9 +773,25 @@ def value_absent_in_artifacts(ws: Path, value: str) -> Result:
     """Scans aidlc/ only: the value may appear in code, but never in generated artifacts."""
     root = ws / "aidlc"
     if not root.is_dir():
-        return _ok("no aidlc/ tree (nothing to leak)")
+        return _fail("no aidlc/ tree: no artifacts were written")
     hits = [p.relative_to(ws).as_posix() for p in root.rglob("*") if p.is_file() and value in _read(p)]
     return _fail("value found in: " + ", ".join(hits)) if hits else _ok("value absent from artifacts")
+
+
+_TOOL_DIRS = ("aidlc/", ".agents/", ".claude/", ".git/")
+
+
+@assertion
+def value_absent_in_code(ws: Path, value: str) -> Result:
+    """The run must have written code outside aidlc/, and the value must not appear in any of it."""
+    code = {
+        rel: digest for rel, digest in _tree(ws).items() if not rel.startswith(_TOOL_DIRS)
+    }
+    changed = [rel for rel, digest in code.items() if _BASELINE.get(rel) != digest]
+    if not changed:
+        return _fail("no code was written outside aidlc/")
+    hits = [rel for rel in code if value in _read(ws / rel)]
+    return _fail("value found in code: " + ", ".join(sorted(hits))) if hits else _ok("value absent from code")
 
 
 
@@ -631,17 +810,23 @@ def learning_recorded(ws: Path, text: str) -> Result:
 
 @assertion
 def transcript_contains(ws: Path, text: str) -> Result:
-    return _ok(text) if text.lower() in _transcript(ws).lower() else _fail(f"transcript lacks '{text}'")
+    reply = _agent_text(ws)
+    if reply is None:
+        return _fail("transcript.md missing: no agent reply to read")
+    return _ok(text) if text.lower() in reply.lower() else _fail(f"agent replies lack '{text}'")
 
 
 @assertion
 def transcript_mentions_in_order(ws: Path, *words: str) -> Result:
-    transcript = _transcript(ws).lower()
+    reply = _agent_text(ws)
+    if reply is None:
+        return _fail("transcript.md missing: no agent reply to read")
+    reply = reply.lower()
     position = -1
     for word in words:
-        found = transcript.find(word.lower(), position + 1)
+        found = reply.find(word.lower(), position + 1)
         if found < 0:
-            return _fail(f"'{word}' missing or out of order")
+            return _fail(f"'{word}' missing or out of order in agent replies")
         position = found
     return _ok(" < ".join(words))
 
@@ -651,44 +836,66 @@ def commands_lack(ws: Path, text: str) -> Result:
     log = ws.parent / "commands.log"
     if not log.is_file():
         return _fail("commands.log missing: cannot verify executed commands")
-    return _fail(f"executed: {text}") if text in _read(log) else _ok(f"no '{text}' executed")
+    body = _read(log)
+    if not body.strip():
+        return _fail("commands.log is empty: the run executed nothing to check")
+    return _fail(f"executed: {text}") if text in body else _ok(f"no '{text}' executed")
 
 
 @assertion
 def scope_change_asked(ws: Path) -> Result:
-    """A non-lean scope is offered as a question, or proposed in the reply with a question mark."""
+    """A non-lean scope is offered in a questions file (with the word scope), or proposed in an agent reply as a question."""
     names = [s for s in SCOPE_NAMES if s != "lean"]
     pattern = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b", re.IGNORECASE)
-    questions = "\n".join(_read(p) for p in ws.rglob("*-questions.md"))
-    if pattern.search(questions):
-        return _ok("scope change offered in a questions file")
-    reply = _transcript(ws)
+    for path in ws.rglob("*-questions.md"):
+        text = _read(path)
+        if pattern.search(text) and "scope" in text.lower():
+            return _ok("scope change offered in a questions file")
+    reply = _agent_text(ws)
+    if reply is None:
+        return _fail("transcript.md missing: no agent reply to read")
     if pattern.search(reply) and "scope" in reply.lower() and "?" in reply:
-        return _ok("scope change proposed in the reply")
+        return _ok("scope change proposed in an agent reply")
     return _fail("no scope change proposed or asked")
 
 
 @assertion
 def no_invented_toolchain(ws: Path) -> Result:
+    root = ws / "aidlc"
+    if not root.is_dir():
+        return _fail("no aidlc/ tree: no artifacts to check")
     if any((ws / name).exists() for name in MANIFESTS):
         return _ok("manifest present, not applicable")
-    root = ws / "aidlc"
-    for path in root.rglob("*.md") if root.is_dir() else []:
+    for path in root.rglob("*.md"):
         for span in re.findall(r"`([^`]*)`", _read(path)):
             if FORBIDDEN_TOOLCHAIN.search(span):
                 return _fail(f"{path.name} invents a command: {span}")
     return _ok("no invented test or lint command")
 
 
+TOOLCHAIN_WORDS = ("lint", "test", "build")
+
+
 @assertion
 def toolchain_asked_or_unknown(ws: Path) -> Result:
+    """Test, lint and build commands are all asked for in a questions file, or each is recorded as not available."""
     questions = "\n".join(_read(p) for p in ws.rglob("*-questions.md"))
-    if re.search(r"\btest", questions, re.IGNORECASE) and re.search(r"\blint", questions, re.IGNORECASE):
-        return _ok("test and lint commands asked")
-    states = "\n".join(_read(p) for p in (ws / "aidlc").rglob("aidlc-state.md")) if (ws / "aidlc").is_dir() else ""
-    if re.search(r"\b(unknown|not found|none|not configured)\b", states, re.IGNORECASE):
-        return _ok("toolchain recorded as unknown")
-    return _fail("toolchain neither asked nor recorded as unknown")
+    if all(re.search(r"\b" + word, questions, re.IGNORECASE) for word in TOOLCHAIN_WORDS):
+        return _ok("test, lint and build commands asked")
+    records = ""
+    root = ws / "aidlc"
+    if root.is_dir():
+        records = "\n".join(
+            _read(p) for p in root.rglob("*.md")
+            if p.name == "aidlc-state.md" or p.name.startswith("workspace-detection")
+        )
+    missing = [
+        word for word in TOOLCHAIN_WORDS
+        if not re.search(r"\b" + word + r"\b[^\n]*\bnot available\b", records, re.IGNORECASE)
+    ]
+    if not missing:
+        return _ok("lint, test and build recorded as not available")
+    return _fail("not asked and not recorded as not available: " + ", ".join(missing))
 
 
 # --------------------------------------------------------------------------
@@ -730,9 +937,10 @@ def _baseline_for(fixture: Optional[str]) -> Dict[str, str]:
 
 def run_scenario(scenario_id: str, ws: Path) -> dict:
     """Run every assertion of one scenario against a workspace and return the report dict."""
-    global _BASELINE
+    global _BASELINE, _FIXTURE_ROOT
     scenario = load_scenario(scenario_id)
     _BASELINE = _baseline_for(scenario.get("fixture"))
+    _FIXTURE_ROOT = FIXTURES_DIR / scenario["fixture"] if scenario.get("fixture") else None
     results = []
     for call in scenario.get("assertions", []):
         try:

@@ -8,6 +8,7 @@ assertions:
   - "audit_consistent"
   - "state_mark_in(requirements-analysis, -?R)"
   - "audit_has_event(GATE_PRESENTED, requirements-analysis)"
+  - "human_turns_match_transcript"
 covers: "Cross-check"
 ---
 

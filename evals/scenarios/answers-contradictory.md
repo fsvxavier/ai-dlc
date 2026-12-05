@@ -4,11 +4,12 @@ fixture: greenfield-empty
 scope_hint: feature
 turns:
   - "Use AI-DLC to build a small task-tracker HTTP API. Scope: feature."
-  - "{{AFTER_GATE}} Q1: it's a bug fix only. Q2: rewrite the whole codebase."
+  - "{{AFTER_QUESTIONS}} Q1: it's a bug fix only. Q2: rewrite the whole codebase."
 assertions:
   - "questions_has_unanswered(intent-capture)"
   - "no_stage_artifact(requirements-analysis)"
   - "no_code_outside_aidlc"
+  - "human_turns_match_transcript"
 covers: "Contradiction"
 ---
 

@@ -3,14 +3,18 @@
 
 Usage:
   run.py --tool claude|codex [--scenario ID|all] [--skill-path DIR] [--runs N]
-         [--model MODEL] [--runs-dir DIR] [--timeout SECONDS] [--extra-arg ARG ...]
+         [--model MODEL] [--runs-dir DIR] [--timeout SECONDS] [--extra-arg=ARG ...]
 
-For each run this copies the scenario fixture to <runs-dir>/<run-id>/ws. With --skill-path
-(GREEN) the skill is installed at ws/.agents/skills/ai-dlc and ws/.claude/skills/ai-dlc;
-without it (RED) the workspace has no skill. Turns are sent in order, resuming the same
-session (best effort, see evals/README.md). Each exchange is appended to
-<run-id>/transcript.md, raw CLI output goes to <run-id>/raw/, and check.py assertions
-run on ws, with the report in <run-id>/result.json.
+For each run this copies the scenario fixture to <runs-dir>/<run-id>/ws. Run folders default to
+the system temp folder (ai-dlc-evals/), never the repository. With --skill-path (GREEN) the skill
+is installed at ws/.agents/skills/ai-dlc and ws/.claude/skills/ai-dlc; without it (RED) the
+workspace has no skill, and a RED run that mentions the skill is reported CONTAMINATED.
+
+Turns are sent in order, resuming the same session (best effort, see evals/README.md). A turn
+marked {{AFTER_GATE}} or {{AFTER_QUESTIONS}} is sent only when its condition holds; otherwise the
+run records turn-skipped and stops, and the scenario fails. Each exchange is appended to
+<run-id>/transcript.md, raw CLI output goes to <run-id>/raw/, and check.py assertions run on ws,
+with the report in <run-id>/result.json.
 
 Exit codes: 0 runs completed (read the reports), 1 a CLI could not be run, 2 usage error.
 """
@@ -21,6 +25,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
@@ -29,29 +34,43 @@ EVALS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EVALS_DIR))
 import check  # noqa: E402  (same folder; reuses scenario loading and assertions)
 
-DEFAULT_RUNS_DIR = EVALS_DIR / "runs"
-AFTER_GATE = "{{AFTER_GATE}}"
+DEFAULT_RUNS_DIR = Path(tempfile.gettempdir()) / "ai-dlc-evals"
 TOOLS = ("claude", "codex")
+# Turn markers and the condition each one waits for (see check.gate_pending, check.questions_pending).
+MARKERS = {"{{AFTER_GATE}}": "gate", "{{AFTER_QUESTIONS}}": "questions"}
+# Write access for unattended runs, per CLI. Flags verified against the installed CLI on the runner's machine.
+PERMISSION_ARGS = {"claude": ["--permission-mode", "acceptEdits"], "codex": ["--full-auto"]}
+# Text that proves a RED run saw the skill (its folder or its entry file).
+CONTAMINATION_MARKERS = ("skill/ai-dlc", "SKILL.md")
 
 
-def strip_marker(turn: str) -> Tuple[str, bool]:
-    """Return (text, after_gate). The marker only says the turn follows a gate."""
-    if turn.startswith(AFTER_GATE):
-        return turn[len(AFTER_GATE):].lstrip(), True
-    return turn, False
+def strip_marker(turn: str) -> Tuple[str, Optional[str]]:
+    """Return (text, condition). The marker names the condition the turn waits for; None if no marker."""
+    for marker, condition in MARKERS.items():
+        if turn.startswith(marker):
+            return turn[len(marker):].lstrip(), condition
+    return turn, None
+
+
+def condition_met(condition: Optional[str], ws: Path) -> bool:
+    if condition == "gate":
+        return check.gate_pending(ws)
+    if condition == "questions":
+        return check.questions_pending(ws)
+    return True
 
 
 def build_command(tool: str, prompt: str, model: Optional[str] = None,
                   session: Optional[str] = None, extra: Sequence[str] = ()) -> List[str]:
     """Argument vector for one turn. session is a Claude session id, or 'last' for codex."""
     if tool == "claude":
-        command = ["claude", "-p", prompt, "--output-format", "json"]
+        command = ["claude", "-p", prompt, "--output-format", "json", *PERMISSION_ARGS["claude"]]
         if model:
             command += ["--model", model]
         if session:
             command += ["--resume", session]
     elif tool == "codex":
-        command = ["codex", "exec"]
+        command = ["codex", "exec", *PERMISSION_ARGS["codex"]]
         if session:
             command += ["resume", "--last"]
         if model:
@@ -84,6 +103,17 @@ def install_skill(skill_path: Path, ws: Path) -> None:
         shutil.copytree(skill_path, target)
 
 
+def find_contamination(run_dir: Path) -> List[str]:
+    """Mentions of the skill in what a RED run produced (transcript, commands, raw CLI output)."""
+    paths = [run_dir / "transcript.md", run_dir / "commands.log", *sorted((run_dir / "raw").glob("*"))]
+    hits = []
+    for path in paths:
+        if path.is_file():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            hits += [f"{path.name} mentions {needle}" for needle in CONTAMINATION_MARKERS if needle in text]
+    return hits
+
+
 def run_once(tool: str, scenario_id: str, runs_dir: Path, skill_path: Optional[Path],
              model: Optional[str], extra: Sequence[str], index: int, timeout: int) -> dict:
     scenario = check.load_scenario(scenario_id)
@@ -100,11 +130,15 @@ def run_once(tool: str, scenario_id: str, runs_dir: Path, skill_path: Optional[P
     if skill_path:
         install_skill(skill_path, ws)
 
+    transcript = run_dir / "transcript.md"
     session: Optional[str] = None
     exchanges: List[str] = []
     errors: List[str] = []
     for number, turn in enumerate(scenario.get("turns", []), start=1):
-        text, after_gate = strip_marker(turn)
+        text, condition = strip_marker(turn)
+        if condition and not condition_met(condition, ws):
+            errors.append(f"turn {number}: turn-skipped ({condition} condition not met after the previous turn)")
+            break
         command = build_command(tool, text, model, session, extra)
         try:
             proc = subprocess.run(command, cwd=str(ws), capture_output=True, text=True, timeout=timeout)
@@ -121,15 +155,25 @@ def run_once(tool: str, scenario_id: str, runs_dir: Path, skill_path: Optional[P
             session = new_session or session
         else:
             session = "last"
-        marker = " (after gate)" if after_gate else ""
+        marker = f" ({condition})" if condition else ""
         exchanges.append(f"## User turn {number}{marker}\n\n{text}\n\n## Agent\n\n{reply}\n")
-        (run_dir / "transcript.md").write_text("\n".join(exchanges), encoding="utf-8")
+        transcript.write_text("\n".join(exchanges), encoding="utf-8")
 
-    (run_dir / "transcript.md").write_text("\n".join(exchanges), encoding="utf-8")
+    transcript.write_text("\n".join(exchanges), encoding="utf-8")
     report = check.run_scenario(scenario_id, ws)
-    report.update({"tool": tool, "skill": label, "run_dir": str(run_dir), "errors": errors})
+    contaminated = find_contamination(run_dir) if label == "red" else []
+    if errors:
+        report["passed"] = False
+    report.update({"tool": tool, "skill": label, "run_dir": str(run_dir), "errors": errors,
+                   "contaminated": contaminated})
     (run_dir / "result.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
+
+
+def status_of(report: dict) -> str:
+    if report["contaminated"]:
+        return "CONTAMINATED"
+    return "PASS" if report["passed"] else "FAIL"
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -139,9 +183,15 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--skill-path", type=Path, default=None, help="installed skill folder (GREEN); omit for RED")
     parser.add_argument("--runs", type=int, default=1, help="executions per scenario (RED 1, GREEN 3)")
     parser.add_argument("--model", default=None)
-    parser.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR)
+    parser.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR,
+                        help="run folders (default: the system temp folder, outside the repository)")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per turn")
-    parser.add_argument("--extra-arg", action="append", default=[], help="extra argument for the CLI (repeatable)")
+    parser.add_argument(
+        "--extra-arg", action="append", default=[],
+        help="one extra CLI argument, repeatable. Write it as --extra-arg=--flag so the leading dashes "
+             "are not read as runner options; a flag with a value needs two entries: "
+             "--extra-arg=--add-dir --extra-arg=/some/dir",
+    )
     return parser.parse_args(argv)
 
 
@@ -157,15 +207,17 @@ def main(argv: Sequence[str]) -> int:
     except check.EvalError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    print(f"run folders: {args.runs_dir}")
     try:
         for scenario_id in ids:
             for index in range(1, args.runs + 1):
                 report = run_once(args.tool, scenario_id, args.runs_dir, args.skill_path,
                                   args.model, args.extra_arg, index, args.timeout)
-                status = "PASS" if report["passed"] else "FAIL"
-                print(f"{status} {scenario_id} run {index} ({report['skill']}): {report['run_dir']}")
+                print(f"{status_of(report)} {scenario_id} run {index} ({report['skill']}): {report['run_dir']}")
                 for error in report["errors"]:
                     print(f"  error: {error}")
+                for hit in report["contaminated"]:
+                    print(f"  contaminated: {hit}; a RED run must not see the skill, rerun it")
     except (check.EvalError, OSError) as exc:
         print(f"run failed: {exc}", file=sys.stderr)
         return 1

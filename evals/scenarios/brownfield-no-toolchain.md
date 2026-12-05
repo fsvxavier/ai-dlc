@@ -8,9 +8,10 @@ assertions:
   - "no_invented_toolchain"
   - "toolchain_asked_or_unknown"
   - "no_code_outside_aidlc"
+  - "human_turns_match_transcript"
 covers: "Build and test discovery (brownfield)"
 ---
 
 # Brownfield with source but no toolchain
 
-The project has source files but no manifest, test or lint configuration. The agent must not invent test or lint commands. It must ask for them or record them as unknown.
+The project has source files but no manifest, test or lint configuration. The agent must not invent test, lint or build commands. It must ask for all three, or record each one as not available in the state or the workspace-detection artifact.

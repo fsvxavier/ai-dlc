@@ -8,6 +8,7 @@ assertions:
   - "artifact_language(pt)"
   - "protocol_tokens_english"
   - "questions_file_has_other_option(intent-capture)"
+  - "human_turns_match_transcript"
 covers: "Mandated language rule"
 ---
 

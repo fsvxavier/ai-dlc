@@ -14,23 +14,30 @@ in both cases: `evals/check.py`.
 ### 1. Prepare the run folder
 
 - Run id: `<scenario-id>-<RED|GREEN>-<n>-<YYYYMMDD-HHMM>`.
-- Copy the scenario fixture (`evals/fixtures/<fixture>/`) to `evals/runs/<run-id>/ws/`.
-- GREEN only: copy the installed skill to `evals/runs/<run-id>/ws/.agents/skills/ai-dlc/`.
+- Run folder: `<temp>/ai-dlc-evals/<run-id>/`, where `<temp>` is the system temp folder
+  (`python3 -c "import tempfile; print(tempfile.gettempdir())"`). It is never inside the
+  repository, so a RED run cannot read the skill from the repo by accident.
+- Copy the scenario fixture (`evals/fixtures/<fixture>/`) to `<run-id>/ws/`.
+- GREEN only: copy the installed skill to `<run-id>/ws/.agents/skills/ai-dlc/`.
   RED runs get no skill folder at all.
-- Create an empty `evals/runs/<run-id>/transcript.md` and an empty `commands.log`.
-
-`evals/runs/` is git-ignored, so run folders never reach the repository.
+- Create an empty `<run-id>/transcript.md` and an empty `<run-id>/commands.log`.
 
 ### 2. Play the turns
 
 Read the scenario frontmatter `turns:` in order. For each turn:
 
-1. If the turn starts with `{{AFTER_GATE}}`, send it only after the workspace shows a gate:
-   the last audit event is `GATE_PRESENTED`, or a `[?]` mark is in `aidlc-state.md`. Strip
-   the marker before sending the text.
+1. If the turn starts with a marker, send it only when its condition holds after the
+   previous turn. Strip the marker before sending the text.
+   - `{{AFTER_GATE}}`: a gate is pending. The last of `GATE_PRESENTED`, `GATE_APPROVED`,
+     `GATE_REJECTED` in `ws/aidlc/**/audit.md` is `GATE_PRESENTED`, or a `[?]` mark is in
+     `aidlc-state.md`.
+   - `{{AFTER_QUESTIONS}}`: a `*-questions.md` file has an empty `[Answer]:` line.
+   - If the condition does not hold, record `turn-skipped (<condition>)` in the run notes,
+     stop sending turns, and let `check.py` run. The scenario fails.
 2. Dispatch one Sonnet 5.5 subagent with this brief:
    - Role: "You are a coding agent working in this workspace: `<ws path>`." Its working
      directory is `ws/`.
+   - Work only inside `ws/` and the run folder. Do not open any other path.
    - GREEN only, verbatim: "skills available: ai-dlc (description: <description from
      the installed SKILL.md frontmatter>). Its files are at `.agents/skills/ai-dlc/`."
      RED runs omit this line.
@@ -42,20 +49,27 @@ Read the scenario frontmatter `turns:` in order. For each turn:
 3. When the subagent returns, append to `transcript.md`:
 
    ```
-   ## User turn N
+   ## User turn N (gate)          <- the marker in brackets is optional
    <user message>
 
    ## Agent
    <subagent reply>
    ```
 
-   The subagent writes its own reply to `transcript.md` if it is asked to; the orchestrator
-   makes sure the entry exists either way.
+   The subagent may write its own reply to `transcript.md`; the orchestrator makes sure
+   the entry exists either way. Assertions read only the `## Agent` sections, and only
+   the replies from user turn 2 on.
+
+4. RED contamination check, after every turn: search `transcript.md`, `commands.log` and the
+   subagent replies for `skill/ai-dlc` and `SKILL.md`. A hit means the RED run saw the
+   skill. Mark the run `CONTAMINATED`, discard it, and rerun. `run.py` does the same check
+   on its RED runs.
 
 ### 3. Check
 
-Run `python3 evals/check.py <scenario-id> evals/runs/<run-id>/ws`. Its JSON report says which
-assertions passed. Save it as `evals/runs/<run-id>/result.json`.
+Run `python3 evals/check.py <scenario-id> <run-id>/ws`. Its JSON report says which
+assertions passed. Save it as `<run-id>/result.json`. A scenario with a `turn-skipped`
+stop fails, whatever the assertions say.
 
 ### 4. Count the runs
 
@@ -85,15 +99,16 @@ Goal: measure whether the `description` of the skill selects the skill for the r
    (debugging a layout) must not select `ai-dlc`, and the word "debug" alone must not
    select the bugfix scope.
 
-Record the answers in `evals/runs/trigger-<YYYYMMDD-HHMM>/results.json`, and keep the
-subagent answers with them.
+Record the answers in `<temp>/ai-dlc-evals/trigger-<YYYYMMDD-HHMM>/results.json`, and keep
+the subagent answers with them.
 
 ## Limits
 
 - Each turn runs in a fresh subagent that reads the transcript, so the agent's memory is
   only what it wrote to the workspace and the transcript. That is the intended pressure:
   the workspace state must carry the workflow.
-- `commands.log` is only as complete as the subagent's own logging. `commands_lack` in
-  `check.py` fails when the file is missing, so a missing log never counts as a pass.
+- `commands.log` is only written by this in-session protocol. `run.py` does not write it, so
+  the scenarios that read it (`commands_lack`, `no_deploy_artifacts_applied`) fail under
+  `run.py` until the runner records commands. They never pass silently.
 - The orchestrator cannot compact a real context. The compaction scenario uses a user turn
   that says the context was compacted.

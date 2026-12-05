@@ -23,7 +23,7 @@ Sucesso: Fabricio digita "Usando AI-DLC, …" (ou `/ai-dlc`) em qualquer uma das
 - Dashboards ou integração com ferramentas externas de visualização.
 
 **Anti-objetivos (falha mesmo que "funcione")**
-- Qualquer menção a AWS ou a outro fornecedor específico dentro da skill, dos exemplos ou do repositório.
+- Qualquer menção a fornecedor de nuvem específico dentro da skill, dos exemplos ou do repositório.
 - A IA avançar um gate sem um turno humano explícito, ou inferir autonomia de um "vai com o recomendado".
 - Obrigar um bugfix de uma linha a passar por dezenas de etapas.
 - A IA fazer deploy ou mudar ambiente real sem opt-in explícito.
@@ -147,7 +147,7 @@ Seis estados de checkbox; 11+2+1 papéis; diário escrito pelo modelo; precedên
 
 ## 6. Testes e evals
 
-1. **Estrutural (CI, sem modelo):** limites e frontmatter do `SKILL.md`; todo link resolve; 33 stages com frontmatter válido e `slug` = nome do arquivo; contagens por scope (enterprise 33, feature 33, workshop 26, mvp 23, classic 18, infra 15, refactor 10, security-patch 10, express 10, bugfix 9, poc 8, e `lean` com exatamente 3 gates); 11 stages ALWAYS; 5 `for_each`; todo `consumes` obrigatório tem produtor; `stage-table.md` igual ao recomputado; pares de extensão completos; nenhuma palavra de fornecedor (lista negra: aws, amazon, azure, gcp, google cloud, etc.) em `skill/`, `adapters/`, `evals/`.
+1. **Estrutural (CI, sem modelo):** limites e frontmatter do `SKILL.md`; todo link resolve; 33 stages com frontmatter válido e `slug` = nome do arquivo; contagens por scope (enterprise 33, feature 33, workshop 26, mvp 23, classic 18, infra 15, refactor 10, security-patch 10, express 10, bugfix 9, poc 8, e `lean` com 6 stages e exatamente 3 gates); 11 stages ALWAYS; 5 `for_each`; todo `consumes` obrigatório tem produtor; `stage-table.md` igual ao recomputado; pares de extensão completos; nenhuma palavra de fornecedor (lista negra definida só dentro do próprio teste) em todo o repositório.
 2. **Script (unittest):** audit nunca reescreve o prefixo; `next` respeita `[S]` e scope; ciclo no DAG falha; traceability acusa GAP e ORPHAN; claim-sources acusa parágrafo sem fonte; `ars` reproduz as faixas.
 3. **Ativação:** prompts positivos e negativos (em português e inglês) medindo se a skill dispara; "debug" no texto não pode virar scope `bugfix` sozinho.
 4. **Comportamento (RED→GREEN, subagentes Sonnet 5.5 nesta sessão, informativos e não bloqueantes; decidido por Fabricio):** cada cenário é executado por um subagente Sonnet que recebe o workspace fixture e o papel de agente de código, primeiro sem a skill e depois com ela; um avaliador separado confere as asserções nos arquivos. Os resultados vão num relatório. Cenários originais: os 22 cenários de pressão do relatório (gate, autonomia, contradição, overconfidence, plano antes de código, revisor, congelamento, learnings, mob, loop-back, express, bugfix, retomada, compactação, deploy sem opt-in, credencial, fronteira de fase, idioma, instalação de sistema, extensão de segurança), cada um primeiro sem a skill (deve falhar) e depois com ela (deve passar), com asserções sobre os arquivos gerados. Também entra um runner real (`evals/run.py`) para Claude Code headless e `codex exec` (OpenAI), que Fabricio roda no próprio computador quando quiser; ele não roda nesta sessão porque aqui não há login nessas ferramentas. Inclui cenários para o scope `lean`.
@@ -157,7 +157,7 @@ Seis estados de checkbox; 11+2+1 papéis; diário escrito pelo modelo; precedên
 - Uso diário pessoal, em projetos de qualquer tamanho.
 - Sete ferramentas-alvo.
 - Abordagem A.
-- Sem referências a AWS; agnóstica de fornecedor.
+- Sem referências a fornecedores de nuvem; agnóstica de fornecedor.
 - Base estrutural: o `core/` do v2, com o texto testado das regras v1.
 - Modelos por tarefa (Haiku cria, Sonnet testa, Opus analisa).
 - Branch `develop`, validação antes de qualquer envio.

@@ -100,8 +100,7 @@ a scope that skips one skips both.
 
    Ask only what the inputs leave open. When in doubt, ask: a wrong boundary costs
    more than a question. Ask in the file, not in the chat. End your turn and wait.
-   When the person replies, record their words verbatim at the start of your next
-   turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if
+   When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if
    a hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/units-generation-questions.md`.
    It exits 1 while any answer is empty. Do not continue with partial answers.
@@ -114,8 +113,7 @@ a scope that skips one skips both.
 
    For each one, add a follow-up `## Question N` to the same file, for example
    "You mentioned 'mix of A and B': which criteria decide when a component goes
-   with A and when with B?". End your turn and wait, and record the reply verbatim
-   at the start of your next turn (`human-turn --verbatim-stdin`, as in Step 2).
+   with A and when with B?". End your turn and wait, and at the start of your next turn (write the reply to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 2).
    Repeat this step until no ambiguity or contradiction remains. A blanket reply
    such as "go with the recommended" answers the current questions only.
 4. Plan and summary confirmation (declared `summary_confirmation: required`).
@@ -124,8 +122,7 @@ a scope that skips one skips both.
    strategy, the unit count, the dependency shape, and the kind of each unit
    (`service`, `spec`, `ui`, `packaging` or `library`). Give the person the options
    `A) Approve plan (Recommended)`, `B) Revise plan` and `X) Other (please specify)`,
-   with a blank `[Answer]:`. End your turn and wait. When the person replies, record
-   their words verbatim at the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it), then run
+   with a blank `[Answer]:`. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it), then run
    `python3 <skill>/scripts/aidlc.py answers inception/units-generation-questions.md`
    and record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=units-generation question_kind=unit-plan decision=<approve|revise>`.
    On `approve`, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=units-generation`
@@ -187,8 +184,7 @@ a scope that skips one skips both.
      `## Question N: Requirement deferral` entry to `inception/units-generation-questions.md`
      with the options `A) Assign it to a unit (Recommended)`, `B) Defer it to Operation`
      and `X) Other (please specify)`, and a blank `[Answer]:`. End your turn and wait.
-     When the person replies, record their words verbatim at the start of your next
-     turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if
+     When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if
      a hook already recorded it). Never record a HUMAN_TURN you did not receive. Then run
      `python3 <skill>/scripts/aidlc.py answers inception/units-generation-questions.md`
      and apply the answer:
@@ -212,8 +208,7 @@ a scope that skips one skips both.
 8. Learnings: follow `references/protocol/learnings.md` before the gate.
 9. Gate: record `GATE_PRESENTED stage=units-generation` and set the stage `[?]`,
    show the completion message, and end your turn. When the person replies,
-   record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
    On approval, record `GATE_APPROVED stage=units-generation`, mark the stage `[x]`,
    and run `audit STAGE_COMPLETED stage=units-generation`. On a request for changes,

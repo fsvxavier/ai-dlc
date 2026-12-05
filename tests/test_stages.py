@@ -307,7 +307,7 @@ class TestPhaseProtocolRules(unittest.TestCase):
         for slug, body in self.bodies.items():
             for step in _steps(body):
                 if WAIT_WORD.search(step):
-                    self.assertIn("human-turn --verbatim-stdin", step,
+                    self.assertIn("human-turn --verbatim-file <intent>/last-reply.md", step,
                                   msg=f"{slug}: wait without verbatim record: {step[:80]!r}")
 
     def test_no_repo_dot_in_codekb_commands(self):
@@ -348,7 +348,8 @@ ROLL_UP = (
 WAIT_PHRASES = (
     "end your turn",
     "start of your next turn",
-    "human-turn --verbatim-stdin",
+    "human-turn --verbatim-file",
+    "last-reply.md",
     "skip this if a hook already recorded it",
     "never record a human_turn you did not receive",
 )

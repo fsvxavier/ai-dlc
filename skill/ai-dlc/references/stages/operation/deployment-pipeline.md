@@ -85,20 +85,19 @@ it, ask in Step 2. Name a platform only as the person or the repository names it
    marker on one option and a blank `[Answer]:`. Ask about: the deployment strategy (rolling, blue/green or canary);
    the environment promotion gates (development, staging, production); the approvals that production needs; the
    rollback procedure; the deploy command or commands the pipeline runs; and the feature flag mechanism (a flag service the team already runs, or configuration files).
-   Ask in the file, not in the chat. End your turn and wait. When the person replies, record their words verbatim at
-   the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook
+   Ask in the file, not in the chat. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook
    already recorded it). Never record a HUMAN_TURN you did not receive.
 
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers operation/deployment-pipeline-questions.md`. It
    exits 1 while any answer is empty. Check the answers against the repository. Flag vague answers and contradictions.
    For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and wait. At the start of
-   your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip
+   your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip
    this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. A blanket reply such as "go with
    the recommended" answers the current questions only.
 
 4. Summary confirmation (declared `summary_confirmation: required`). Present the strategy, the promotion gates, the
    approvals, the rollback procedure and the pipeline's stages. End your turn and wait. At the start of your next turn,
-   record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook
+   write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook
    already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and
    present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=deployment-pipeline`. Do not generate
@@ -119,8 +118,7 @@ it, ask in Step 2. Name a platform only as the person or the repository names it
 7. Learnings: follow `references/protocol/learnings.md` before the gate.
 
 8. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=deployment-pipeline` and set the stage to
-   `[?]`, show the completion message, and end your turn. When the person replies, record their words verbatim at the
-   start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already
+   `[?]`, show the completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already
    recorded it). Never record a HUMAN_TURN you did not receive. On approval, record
    `GATE_APPROVED stage=deployment-pipeline`, mark the stage `[x]`, and record `STAGE_COMPLETED stage=deployment-pipeline`.
    On a request for changes, record `GATE_REJECTED stage=deployment-pipeline`, set the stage back to `[-]`, and revise

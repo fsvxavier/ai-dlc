@@ -32,7 +32,7 @@ without either a re-check (strict) or a note (off).
 
 - The lead works alone on repair. Do not dispatch the support roles again, and do not hold a new round of the ensemble.
 - A finding that needs a decision from the person goes to the questions file, not into a repair. Ask it, end your turn and wait
-  (HARD STOP). At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
+  (HARD STOP). At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
   (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
 - A repair that changes the plan of Code Generation goes back through the plan question first.
 - The iteration budget is per stage attempt. A rejected gate starts a new attempt, and the budget starts again.

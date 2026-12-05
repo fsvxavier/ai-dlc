@@ -169,10 +169,7 @@ and `references/companion/outcomes-pack.md` (a handover file under `verification
 
 ## Waits and human turns
 
-Any time you ask the person something, end your turn and wait. At the start of your next turn, record
-the reply verbatim:
-
-`python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
+Any time you ask the person something, end your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
 
 Skip this when a hook has already recorded the reply. Never record a `HUMAN_TURN` you did not receive.
 Questions are written to the stage's questions file first, so the file shows what is still open.

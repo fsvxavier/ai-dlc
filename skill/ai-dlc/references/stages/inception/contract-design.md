@@ -87,18 +87,15 @@ with `STAGE_SKIPPED stage=contract-design reason=<reason>`.
    - What error, timeout and retry behaviour applies at each boundary?
 
    Ask in the file, not in the chat. End your turn and wait. When the person
-   replies, record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/contract-design-questions.md`.
    It exits 1 while any answer is empty. Analyse for vague language and
    contradictions. For each one, add a follow-up `## Question N` to the same file,
-   end your turn and wait, and record the reply verbatim at the start of your next
-   turn (`human-turn --verbatim-stdin`, as in Step 2). Resolve every one before writing.
+   end your turn and wait, and at the start of your next turn, write the reply to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 2). Resolve every one before writing.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the boundaries and the answers. End your turn and wait.
-   When the person replies, record their words verbatim at the start of your next
-   turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this
+   When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this
    if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
    On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=contract-design`.
    Follow `references/protocol/summary.md`.
@@ -119,8 +116,7 @@ with `STAGE_SKIPPED stage=contract-design reason=<reason>`.
 8. Learnings: follow `references/protocol/learnings.md` before the gate.
 9. Gate: record `GATE_PRESENTED stage=contract-design` and set the stage `[?]`,
    show the completion message, and end your turn. When the person replies,
-   record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
    On approval, record `GATE_APPROVED stage=contract-design`, mark the stage `[x]`,
    and run `audit STAGE_COMPLETED stage=contract-design`. On a request for changes,

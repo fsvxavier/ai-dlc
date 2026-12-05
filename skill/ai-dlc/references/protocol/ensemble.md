@@ -78,5 +78,4 @@ back to the lead alone (`references/protocol/reviewer-repair.md`). The ensemble 
 ## Who speaks to the person
 
 Only you speak to the person. When a role needs a judgement from the person, you ask it as a question in the stage's questions
-file, with a blank `[Answer]:` tag, end your turn and wait (HARD STOP). At the start of your next turn, record the reply verbatim with
-`python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
+file, with a blank `[Answer]:` tag, end your turn and wait (HARD STOP). At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook already recorded it). Never record a HUMAN_TURN you did not receive.

@@ -93,22 +93,19 @@ content of a missing wireframe or user-flow artifact; record it as an open quest
    - For an API: what should the developer experience look like?
 
    Ask in the file, not in the chat. End your turn and wait. When the person
-   replies, record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/refined-mockups-questions.md`.
    It exits 1 while any answer is empty. Check the design decisions against the
    user stories and the requirements for consistency. For any conflict, add a
    follow-up `## Question N` to the same file, end your turn and wait. When the
-   person replies, record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive. Then
    repeat this step until no conflict remains.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the screens, the interaction decisions and the
    accessibility level chosen in Step 2. End your turn and wait. When the person
-   replies, record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive. On
    confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=refined-mockups`.
    Follow `references/protocol/summary.md`. Do not generate the artifacts before this confirmation.
@@ -130,8 +127,7 @@ content of a missing wireframe or user-flow artifact; record it as an open quest
 8. Learnings: follow `references/protocol/learnings.md` before the gate.
 9. Gate: record `GATE_PRESENTED stage=refined-mockups` and set the stage `[?]`,
    show the completion message, and end your turn. When the person replies,
-   record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
    On approval, record `GATE_APPROVED stage=refined-mockups`, mark the stage `[x]`,
    and run `audit STAGE_COMPLETED stage=refined-mockups`. On a request for changes,

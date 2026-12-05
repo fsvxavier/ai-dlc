@@ -1,0 +1,11 @@
+{
+  "requirements": [
+    {"id": "FR-001", "stories": ["US-001"]},
+    {"id": "FR-002", "stories": ["US-002"]}
+  ],
+  "stories": [
+    {"id": "US-001", "units": ["UNIT-001"]},
+    {"id": "US-002", "units": ["UNIT-002"]}
+  ],
+  "units": [{"id": "UNIT-001"}, {"id": "UNIT-002"}]
+}

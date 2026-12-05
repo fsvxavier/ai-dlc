@@ -1,5 +1,7 @@
 # ai-dlc
 
+**English** | [Português (Brasil)](README.pt-BR.md) | [Español (España)](README.es-ES.md)
+
 A project-agnostic agent skill that runs the AI-Driven Development Life Cycle (AI-DLC) as a gated workflow.
 The agent plans, asks and records; the human decides. Each stage writes its artifacts, asks its questions in a file,
 and stops at a gate until the person approves or asks for changes. Every decision, gate and review is appended to an

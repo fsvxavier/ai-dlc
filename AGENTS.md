@@ -21,7 +21,7 @@ Guidance for agents working on this repository: the source of the `ai-dlc` skill
 
 ## Conventions
 
-- Everything in the repository is in English. Protocol keywords and event names are always English.
+- Everything in the repository is in English. Protocol keywords and event names are always English. The only exceptions are the translations `README.pt-BR.md`, `README.es-ES.md`, `docs/usage-guide.pt-BR.md` and `docs/usage-guide.es-ES.md`; English stays the source, so update the translations whenever `README.md` or `docs/usage-guide.md` change.
 - Scripts are stdlib only, Python 3.9 or newer, and make no network calls. Exit codes: 0 ok, 1 check failed or refused, 2 usage error.
 - No vendor names beyond the names of the supported tools. `tests/test_repo.py` holds the blocklist.
 - `SKILL.md` stays at 500 lines or fewer. Its frontmatter has only `name` and `description`. Do not use tool-specific syntax in it.

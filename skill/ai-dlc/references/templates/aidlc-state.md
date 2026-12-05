@@ -34,6 +34,7 @@ Example: - unit-a: functional-design=[x] nfr-requirements=[-]
 
 ## Current Status
 - Status: initialized
+- operation_opt_in: false
 
 ## Session Resume Point
 <!-- Resume from the artifacts, then memory.md, then audit.md, then this file. -->

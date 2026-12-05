@@ -19,13 +19,8 @@ REQUIRED_FIELDS = (
     "slug", "phase", "order", "execution", "condition", "lead_agent",
     "support_agents", "mode", "consumes", "requires_stage",
 )
-# Fixed list of the 14 roles plus the conductor (persona-less init owner).
-KNOWN_AGENTS = {
-    "conductor",
-    "architect", "architecture-reviewer", "platform-engineer", "compliance",
-    "composer", "delivery", "design", "developer", "devsecops", "operations",
-    "pipeline-deploy", "product", "product-lead", "quality",
-}
+# The roles a stage may name: one persona file per role, plus the conductor (persona-less init owner).
+KNOWN_AGENTS = {path.stem for path in (STAGES_DIR.parent / "agents").glob("*.md")} | {"conductor"}
 
 INITIALIZATION = {
     "workspace-scaffold": "0.1",

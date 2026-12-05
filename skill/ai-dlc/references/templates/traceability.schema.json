@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-DLC shared traceability file",
+  "description": "Shape of inception/traceability.json, the file that `aidlc.py sensor traceability` reads. Each requirement links to the stories and units that cover it. Each story links to the units that build it. Each unit carries only its id. The per-Unit traceability.json files of the construction stages have their own layout and are checked by hand, not by this sensor.",
+  "type": "object",
+  "required": ["requirements", "stories", "units"],
+  "additionalProperties": false,
+  "properties": {
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(FR|NFR)-[0-9]{3}$"
+          },
+          "stories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^US-[0-9]{3}$"
+            }
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^UNIT-[0-9]{3}$"
+            }
+          }
+        }
+      }
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^US-[0-9]{3}$"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^UNIT-[0-9]{3}$"
+            }
+          }
+        }
+      }
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^UNIT-[0-9]{3}$"
+          }
+        }
+      }
+    }
+  }
+}

@@ -3,12 +3,12 @@
 Practical ways to reduce infrastructure cost without losing reliability or performance. Cost work is continuous: review it every month.
 
 ## Compute: right-sizing
-1. Turn on the platform's sizing recommendations, where it offers them.
+1. Turn on the provider's sizing recommendations, where it offers them.
 2. Review them after about two weeks of data.
 3. Find over-provisioned instances (average CPU below about 20 percent, memory below about 30 percent).
 4. Resize in non-production first, then production inside a maintenance window.
 
-Findings to expect: most teams over-provision by 30 to 50 percent at first deployment. Newer processor architectures often give better price per unit of work than older ones; test before switching. Burstable instance types suit variable load.
+Findings to expect: most teams over-provision by 30 to 50 percent at first deployment. Newer, energy-efficient processor architectures often give a better price per unit of work than older ones; test before switching. Burstable capacity suits variable load.
 
 Actions:
 - review utilisation monthly;
@@ -20,39 +20,38 @@ Actions:
 | Model | Commitment | Use for | Watch for |
 |-------|------------|---------|-----------|
 | On-demand | None | Unpredictable work, new applications, spikes | Highest unit price |
-| Compute savings plan | One or three years, a fixed spend per hour | Baseline compute across instance types and functions | Less deep discount than a dedicated commitment |
-| Instance-specific commitment | One or three years, one family and region | Steady, known instance types | Locked in |
-| Spot or preemptible capacity | None; can be reclaimed with short notice | Batch jobs, CI workers, stateless workers behind a scaler | Never for databases or single instances |
+| Committed-spend discount | One or three years, a fixed spend or a fixed instance family | Steady baseline load | Locked in; less flexible if the workload moves |
+| Interruptible capacity (spot or preemptible) | None; can be reclaimed with short notice | Batch jobs, CI workers, stateless workers behind a scaler | Never for databases or single instances |
 
-Typical savings: roughly 30 to 40 percent for one-year commitments, up to about 70 percent for three-year commitments paid up front. Commit to the baseline; keep on-demand for peaks. Spread spot capacity across several types and zones.
+Discounts differ by provider and by term. Read the provider's price list before you commit. Commit to the baseline; keep on-demand for peaks. Spread interruptible capacity across several types and zones.
 
 ## Storage: lifecycle rules
 Move data down the tiers as it cools:
 - active: standard storage;
-- after about 30 days without access: an automatic-tiering class for unpredictable access;
-- after about 90 days, known rare access: infrequent-access class;
+- after about 30 days without access: a lower-cost tier for unpredictable access;
+- after about 90 days, known rare access: an infrequent-access tier;
 - after about 180 days: archive with fast retrieval;
 - after about a year: deep archive, with hours of retrieval time.
 
 Rules:
 - study the access pattern before you write the rules;
-- abort incomplete multipart uploads after seven days;
+- remove incomplete uploads after seven days;
 - compress before upload;
 - keep logs only for their compliance retention period, then delete them.
 
 ## Databases
-Choose provisioned capacity with automatic scaling for steady production tables; on-demand capacity for new, development or spiky tables. Reserve capacity for the predictable base load. Use expiry (TTL) to delete old items automatically. Spread partition keys so no partition runs hot, because a hot partition wastes provisioned capacity.
+Choose provisioned capacity with automatic scaling for steady production tables; on-demand capacity for new, development or spiky tables. Reserve capacity for the predictable base load. Use expiry to delete old items automatically. Spread keys so that traffic does not concentrate on a few of them: uneven key distribution wastes provisioned capacity on the busy partitions while the rest sit idle.
 
 ## Functions
-- Cost is memory times duration times invocations. More memory also brings more CPU, so a larger size can finish sooner and cost less overall. Measure several sizes.
-- Use the arm64 architecture where it runs your code: lower cost, often better performance.
+- Cost depends on the memory allocated, the run time and the number of invocations. More memory also brings more CPU, so a larger size can finish sooner and cost less overall. Measure several sizes.
+- Use a newer processor architecture where it runs your code: lower cost, often better performance.
 - Set a realistic timeout. A function that runs for three seconds does not need fifteen minutes.
-- Batch queue messages (up to about ten per invocation).
-- Avoid reserved, always-warm capacity unless the latency target requires it.
+- Batch queue messages per invocation.
+- Avoid always-warm capacity unless the latency target requires it.
 - Filter events at the source so functions run only for relevant events; cache results that are read often.
 
 ## Tagging
-Every resource carries at least: project, environment (dev, staging or production), team, cost centre, and service. Enforce it at the organisation level, so resources without the tags cannot be created. Activate the tags in the billing console, or they do not appear in cost reports.
+Every resource carries at least: project, environment (dev, staging or production), team, cost centre, and service. Enforce it at the organisation level, so resources without the tags cannot be created. Activate the tags in the provider's billing reports, or they do not appear in cost reports.
 
 ## Cost reviews
 Monthly, look at:

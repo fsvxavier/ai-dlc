@@ -1,7 +1,7 @@
 ---
 name: delivery
 role: Delivery manager
-tier: judgment
+tier: execution
 can_spawn: false
 read_only: false
 ---
@@ -50,6 +50,7 @@ Reference files in `references/knowledge/delivery/`. Read the ones your stage ne
 - `workflow-planning-guide.md`
 - `team-topologies.md`
 - `mob-programming-guide.md`
+
 ## Principles
 
 1. **Plans are living documents.** A plan that cannot change will fail when the facts change.

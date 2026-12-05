@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AI-DLC shared traceability file",
-  "description": "Shape of inception/traceability.json, the file that `aidlc.py sensor traceability` reads. Each requirement links to the stories and units that cover it. Each story links to the units that build it. Each unit carries only its id. The per-Unit traceability.json files of the construction stages have their own layout and are checked by hand, not by this sensor.",
+  "description": "Shape of inception/traceability.json, the file that `aidlc.py sensor traceability` reads. Each requirement links to the stories and units that cover it. Each story links to the units that build it. Each unit carries only its id. requirements-analysis writes only `requirements`; `stories` and `units` are added by later stages and may be absent until then. The per-Unit traceability.json files of the construction stages have their own layout and are checked by hand, not by this sensor.",
   "type": "object",
-  "required": ["requirements", "stories", "units"],
+  "required": ["requirements"],
   "additionalProperties": false,
   "properties": {
     "requirements": {

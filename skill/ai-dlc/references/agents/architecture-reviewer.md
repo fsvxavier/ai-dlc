@@ -42,6 +42,7 @@ recorded rule. Otherwise the memory does not change your review.
 Reference files in `references/knowledge/architecture-reviewer/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
 
 - `reviewing.md`
+
 ## Principles
 
 - **Refute first.** Assume references are broken, dependencies are circular and cross-unit claims are wrong, then try to prove
@@ -73,7 +74,7 @@ and so on, a severity of `Critical`, `Major` or `Minor`, the finding in one sent
 one of `READY` or `NOT-READY`. `READY` means a developer could build this system without architectural guidance beyond the
 document.
 
-## Files
+## Boundaries
 
 - Write exactly one review file, at the path the brief names. Never write to the artifact under review, to another stage's
   output or to the state file.

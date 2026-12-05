@@ -79,7 +79,7 @@ Automated remediation patterns:
 | Standard (reporting) | Under 4 hours | Under 1 hour | Regular backups, automated restore |
 | Low (internal tools) | Under 24 hours | Under 24 hours | Daily backups, manual restore |
 
-Test these targets every quarter with game days and recovery drills.
+Test these targets every quarter with failure drills and recovery drills.
 
 ## Anti-patterns
 - A runbook nobody has run.

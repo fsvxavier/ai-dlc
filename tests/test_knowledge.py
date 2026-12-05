@@ -51,6 +51,13 @@ class SharedFilesTest(unittest.TestCase):
         self.assertNotIn("state-template.md", present)
         self.assertNotIn("memory-template.md", present)
 
+    def test_team_knowledge_is_read_by_the_conductor_and_stages(self):
+        text = _shared_text("knowledge-readme-template.md")
+        self.assertIn("The conductor and the stages read `aidlc/spaces/<space>/knowledge/` as optional team domain context",
+                      text)
+        conductor = (ROOT / "skill" / "ai-dlc" / "references" / "conductor.md").read_text(encoding="utf-8")
+        self.assertIn("`aidlc/spaces/<space>/knowledge/` is optional team domain context", conductor)
+
     def test_no_engine_or_source_syntax(self):
         forbidden = [
             (r"\{\{", "template placeholder"),
@@ -98,6 +105,16 @@ class AuditEventsTest(unittest.TestCase):
         named = set(CAPS_TOKEN.findall(self.text))
         unknown = sorted(named - aidlc.EVENTS)
         self.assertEqual(unknown, [], "upper-case names in audit-events.md that the script does not accept")
+
+    def test_decision_kinds_listed_are_the_ones_the_stages_write(self):
+        match = re.search(r"The kinds that the stages and protocols write are: (.*?)\.\s", self.text, re.S)
+        self.assertIsNotNone(match)
+        listed = set(re.findall(r"`([^`]+)`", match.group(1)))
+        written = set()
+        for path in (ROOT / "skill" / "ai-dlc" / "references").rglob("*.md"):
+            for kind in re.findall(r"question_kind=([a-z][a-z_-]*)", path.read_text(encoding="utf-8")):
+                written.add("ceremony-<key>" if kind.startswith("ceremony-") else kind)
+        self.assertEqual(listed, written)
 
     def test_catalog_size_matches_script(self):
         self.assertEqual(len(self.documented), len(aidlc.EVENTS))

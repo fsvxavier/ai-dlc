@@ -3,20 +3,19 @@
 Any agent that needs a team practice (branching, testing, deployment, code style) reads it from the layered memory of
 the active space: `aidlc/spaces/<space>/memory/`. This file says how to read those layers safely.
 
-The layers, narrowest first:
+The layers, least to most specific:
 
-1. `project.md`: this project's own specialisation and corrections.
+1. `org.md`: framework defaults, written in team voice. It is the floor.
 2. `team.md`: the team's affirmed practices, written at the practices-discovery gate.
-3. `org.md`: framework defaults, written in team voice. It is the floor.
-4. `phases/<phase>.md`: guardrails for one phase. A stage attaches the phase file that matches the `phase:` in its
-   frontmatter. Read it after the three files above.
+3. `project.md`: this project's own specialisation and corrections.
+4. `phases/<phase>.md`: guardrails for one phase. The conductor reads the file that matches the phase at phase start,
+   from `references/memory-seeds/phases/<phase>.md` in the skill. It is not copied into the space.
 
-The seeds are in `references/memory-seeds/`: `org.md`, `team.md`, `project.md`, and `phases/ideation.md`,
-`inception.md`, `construction.md`, `operation.md`. They are the starting content; the working copies the stages read are
-in the space's `memory/` folder. Stage rules are reserved; there is no stage layer.
+The seeds are in `references/memory-seeds/`. `org.md`, `team.md` and `project.md` are copied into the space's `memory/`
+folder at workspace scaffold, and the stages read those working copies. Stage rules are reserved; there is no stage layer.
 
-**Precedence:** for each topic, the most specific non-empty layer wins. The Mandated and Forbidden rules of `org.md`
-always apply, whatever a narrower layer says.
+**Precedence:** least to most specific, the order is org, team, project, phase. For each topic, the most specific
+non-empty layer wins. The Mandated and Forbidden rules of `org.md` always apply, whatever a narrower layer says.
 
 ---
 
@@ -30,7 +29,7 @@ Empty:
 ```
 ## Way of Working
 
-<!-- Affirmed during practices-discovery, for example: We use GitHub Flow with feature branches that live 3-5 days at most. -->
+<!-- Affirmed during practices-discovery, for example: We use short-lived feature branches that live 3-5 days at most. -->
 ```
 
 Populated:
@@ -68,12 +67,13 @@ methodology that contradicts a broader one is a conflict; see section 4.
 
 ## 3. Fallback chain
 
-To get one operative practice for a decision, read the layers from narrowest to broadest and use the first non-empty
+To get one operative practice for a decision, read the layers from most specific to least and use the first non-empty
 section that does not conflict:
 
-1. `project.md`
-2. `team.md`
-3. `org.md`
+1. `phases/<phase>.md`, when it has a section for the topic
+2. `project.md`
+3. `team.md`
+4. `org.md`
 
 `org.md` ships with suggested defaults, so the chain normally ends there. If the section is empty even in `org.md`, do
 not invent a practice. Ask the person, as a question with `[Answer]:` options, or write the assumption down and mark it
@@ -98,7 +98,7 @@ the topic it actually sets.
 
 ```
 def read_practice(topic):
-  for layer in [project.md, team.md, org.md]:          # paths under aidlc/spaces/<space>/memory/
+  for layer in [phase.md, project.md, team.md, org.md]:  # phase.md from the skill; the others under aidlc/spaces/<space>/memory/
     section = match_section(layer, topic)              # section 2
     if section and not is_empty(section):              # section 1
       return section

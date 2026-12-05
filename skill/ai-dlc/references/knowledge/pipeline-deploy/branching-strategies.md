@@ -18,7 +18,7 @@ Usual problems:
 
 Parallel units: the best fit. Several units can be in flight at once; each starts from the current main line and lands by squash, so history does not clash.
 
-## GitHub Flow
+## Feature-branch flow
 Shape: the main line plus feature branches of any length, merged through change requests. No develop or release branches.
 
 When to use: teams that want trunk discipline but need longer-lived branches, and open-source projects.
@@ -41,7 +41,7 @@ Usual problems:
 Landing: feature units land on the integration branch; hotfix units land on main and then must be merged back to the integration branch as a separate step. Prefer merge commits to keep history.
 
 ## Release branches
-Shape: trunk-based or GitHub Flow on the main line, with a release branch cut at a code freeze. Only fixes go to the release branch; features continue on main.
+Shape: trunk-based or feature-branch flow on the main line, with a release branch cut at a code freeze. Only fixes go to the release branch; features continue on main.
 
 When to use: versioned products where stability matters more than continuous delivery (desktop or embedded software, products with fixed release dates).
 
@@ -66,7 +66,7 @@ Landing: name the branch for its package scope (for example `auth-token-rotation
 | The team wants | Use |
 |----------------|-----|
 | A default for a new project | Trunk-based |
-| Change requests with longer-lived branches | GitHub Flow |
+| Change requests with longer-lived branches | Feature-branch flow |
 | Enterprise release management | GitFlow |
 | Versioned releases with stabilisation | Release branches |
 | Several services in one repository | Monorepo, on top of one of the above |

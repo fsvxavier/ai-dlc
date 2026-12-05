@@ -64,7 +64,7 @@ Verify compliance automatically rather than by periodic manual audit:
 - Continuous rule evaluation of resource configuration (encryption on, no open administrative ports, multi-factor enabled).
 - Packaged rule sets for each framework, deployed as a unit.
 - A central findings view that scores against the frameworks.
-- Policy checks at build or synthesis time, so non-compliant infrastructure never deploys.
+- Policy checks at build or definition validation time, so non-compliant infrastructure never deploys.
 - Custom rules for organisation-specific requirements.
 
 ## Audit trail (common to all frameworks)

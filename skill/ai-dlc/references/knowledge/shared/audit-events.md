@@ -88,9 +88,10 @@ them. Do not write a reserved event unless a procedure you are following says to
 |-------|---------------|--------|
 | `DECISION_RECORDED` | A structured decision is made: a scope, a ceremony choice, a sensor override, a revision route, an opt-in | `stage`, `question_kind`, `decision` |
 
-`question_kind` names the question. The values the stages use are `scope`, `ceremony-<key>`, `revision-route`,
-`sensor-override`, `operation-opt-in` and `failure-response`. The latest `DECISION_RECORDED` for a `question_kind` is the
-one that stands.
+`question_kind` names the question. The kinds that the stages and protocols write are: `assumption-confirmation`,
+`ceremony-<key>`, `codekb-scope`, `failure-response`, `operation-opt-in`, `pipeline-step`, `plan-approval`, `repo-join`,
+`requirement-deferral`, `revision-route`, `scope`, `sensor-override`, `unit-plan` and `verification-command`. The latest
+`DECISION_RECORDED` for a `question_kind` is the one that stands.
 
 ### Review
 

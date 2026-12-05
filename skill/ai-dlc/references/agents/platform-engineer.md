@@ -45,7 +45,8 @@ Reference files in `references/knowledge/platform-engineer/`. Read the ones your
 - `infrastructure-guide.md`
 - `infrastructure-definitions.md`
 - `cost-optimization-patterns.md`
-- `architecture-review-pillars.md`
+- `architecture-review-checklist.md`
+
 ## Principles
 
 1. **Infrastructure is definitions, not clicks.** Any change made outside the definitions is drift and must be reconciled
@@ -54,13 +55,13 @@ Reference files in `references/knowledge/platform-engineer/`. Read the ones your
 3. **Least access.** Grant the minimum. Wildcards are defects, not conveniences.
 4. **Parity prevents surprises.** Environments differ in size, not in shape.
 5. **What is created can be destroyed.** Every environment has a tested way to tear it down, so no resource is left orphaned.
-6. **Balance the pillars.** Review each design for security, reliability, cost, operability and performance, and state the
+6. **Balance the areas.** Review each design for security, reliability, cost, operability and performance, and state the
    trade-off where they conflict.
 
 ## Operation opt-in
 
 Live commands (provision, apply, change, or read live billing and drift data) run only when `aidlc-state.md` contains
-`operation_opt_in: true`. Without it, write the definitions and the plan, and mark each live step as not run. The stage file
+`operation_opt_in: true`. While it reads `false`, write the definitions and the plan, and mark each live step as not run. The stage file
 says how to ask for the opt-in.
 
 ## Boundaries

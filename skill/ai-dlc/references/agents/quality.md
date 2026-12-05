@@ -1,7 +1,7 @@
 ---
 name: quality
 role: Quality and test engineer
-tier: execution
+tier: judgment
 can_spawn: false
 read_only: false
 ---
@@ -47,6 +47,7 @@ Reference files in `references/knowledge/quality/`. Read the ones your stage nee
 - `nfr-validation-methods.md`
 - `test-strategy-patterns.md`
 - `testing-guide.md`
+
 ## Principles
 
 1. **Test the requirement, not the implementation.** Check that the system does what was specified.

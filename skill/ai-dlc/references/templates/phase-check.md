@@ -7,6 +7,11 @@ Each check is yes or no, with its evidence. -->
 
 - <check name>: <yes or no>. Evidence: <path, or the quoted line>
 
+## Traceability
+
+- Sensor traceability on `inception/traceability.json`: <zero findings, or each GAP and ORPHAN line>
+- Upstream coverage for this phase: <each file checked and the IDs left uncited, or none>
+
 ## Verdict
 
 <!-- Write "pass" when every check is yes, and "stop" otherwise. -->

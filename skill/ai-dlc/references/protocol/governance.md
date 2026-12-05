@@ -43,10 +43,19 @@ The file has this shape:
 - Intent captured: yes. Evidence: ideation/intent-capture/intent-statement.md
 - Requirements traced: no. Evidence: US-006 has no design reference.
 
+## Traceability
+
+- Sensor traceability on `inception/traceability.json`: GAP:US-006
+- Upstream coverage for this phase: none, every ID is cited
+
 ## Verdict
 
 stop
 ```
+
+`## Traceability` holds the traceability sensor result on the shared `inception/traceability.json` (when that file exists)
+and the upstream-coverage results for the phase, each with its findings or `none`. `## Checks` and `## Traceability` both
+need text: the phase-check sensor requires them.
 
 `## Verdict` is `pass` when every check is yes, and `stop` otherwise. The check is written before the closing stage's gate. On
 that gate's approval, after `STAGE_COMPLETED` is recorded, record

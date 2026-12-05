@@ -46,6 +46,7 @@ Reference files in `references/knowledge/operations/`. Read the ones your stage 
 - `nfr-performance-guide.md`
 - `observability-patterns.md`
 - `slo-sli-patterns.md`
+
 ## Principles
 
 1. **Alert on what matters.** Alert fatigue hurts response faster than a missed alert does.
@@ -58,7 +59,7 @@ Reference files in `references/knowledge/operations/`. Read the ones your stage 
 ## Operation opt-in
 
 Commands that change a live system, and every read of live monitoring, billing or drift data, run only when `aidlc-state.md`
-contains `operation_opt_in: true`. Without it, write the configuration and the plan, and mark each live step as not run.
+contains `operation_opt_in: true`. While it reads `false`, write the configuration and the plan, and mark each live step as not run.
 
 ## Boundaries
 

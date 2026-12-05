@@ -5,7 +5,7 @@ Patterns for continuous integration and continuous delivery pipelines that are r
 ## Continuous integration stages
 Run these in order. Stop at the first failure.
 1. **Lint and format**: fast style checks. Under about 30 seconds. Catch the trivial problems first.
-2. **Build**: compile, transpile or bundle, and check the output is valid. For infrastructure as code, run the synthesis or validation step.
+2. **Build**: compile, transpile or bundle, and check the output is valid. For infrastructure as code, run the definition validation step.
 3. **Unit tests**: fast and isolated. Aim for under about three minutes. Any failure stops the pipeline.
 4. **Static analysis and security scan**: source analysis, infrastructure scanning, dependency audit. Report the findings and gate on severity.
 5. **Integration tests**: against real dependencies (a test database, a queue), in disposable containers. Aim for under about ten minutes.

@@ -1,12 +1,12 @@
 # Team-Level Rules
 
-> This team's affirmed practices and corrections, loaded after `org.md`. Precedence: for each topic the most specific
-> non-empty layer wins (project, then team, then org). The Mandated and Forbidden rules of org always apply.
+> This team's affirmed practices and corrections, loaded after `org.md`. Precedence, least to most specific: org, team,
+> project, phase. For each topic the most specific non-empty layer wins. The Mandated and Forbidden rules of org always apply.
 > Populated by the practices-discovery affirmation gate. Edit at the gate, not directly.
 
 ## Way of Working
 
-<!-- Affirmed during practices-discovery, for example: We use GitHub Flow with feature branches that live 3-5 days at most. -->
+<!-- Affirmed during practices-discovery, for example: We use short-lived feature branches that live 3-5 days at most. -->
 
 ## Walking Skeleton
 
@@ -18,7 +18,7 @@
 
 ## Guard Policy
 
-<!-- Mode: strict, relaxed or off. Strict here holds for every intent; relaxed or off applies to intents whose policy came from their scope. -->
+<!-- Mode: strict or off. Strict here holds for every intent; off applies to intents whose policy came from their scope. -->
 
 ## Deployment
 

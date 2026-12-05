@@ -1,7 +1,8 @@
 # Org-Level Rules
 
-> Framework defaults, read with `team.md` and `project.md` from the active space. Precedence: for each topic the
-> most specific non-empty layer wins (project, then team, then org). The Mandated and Forbidden rules of org always apply.
+> Framework defaults, read with `team.md` and `project.md` from the active space. Precedence, least to most specific:
+> org, team, project, phase. For each topic the most specific non-empty layer wins. The Mandated and Forbidden rules of org
+> always apply.
 > The practice sections below are suggested defaults for practices-discovery and are not established facts for a team.
 
 ## Way of Working
@@ -10,8 +11,7 @@
 - Changes reach main: by pull request
 
 Work on the branch you are on. Create a branch only when the person asks for one, or when `team.md` or `project.md`
-says the project works that way. For Bolt work in separate worktrees, the default is trunk-based: each Bolt is merged
-into the integration branch as one commit named by the Bolt slug, and the Bolt's own commits stay on its source branch.
+says the project works that way.
 
 ## Walking Skeleton
 
@@ -29,7 +29,7 @@ verified skeleton before the other Units start. When the scope declares `skeleto
 
 ## Guard Policy
 
-<!-- Mode: strict, relaxed or off. Left unset here: each scope sets its own value. -->
+<!-- Mode: strict or off. Left unset here: each scope sets its own value. -->
 
 ## Deployment
 

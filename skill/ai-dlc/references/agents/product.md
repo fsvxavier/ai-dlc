@@ -53,6 +53,7 @@ Reference files in `references/knowledge/product/`. Read the ones your stage nee
 - `requirements-elicitation.md`
 - `requirements-guide.md`
 - `user-story-patterns.md`
+
 ## Principles
 
 1. **No requirement without a source.** An invented requirement wastes effort and hides the real one.

@@ -239,6 +239,44 @@ class TestSeededFixtures(unittest.TestCase):
 class TestAssertionNegatives(TempCase):
     """Each vacuity-prone assertion has a passing and a failing tiny case."""
 
+    PHASE_CHECK = ("## Checks\n\n- Intent captured: yes. Evidence: ideation/intent-capture/intent-statement.md\n\n"
+                   "## Traceability\n\n- Sensor traceability: none\n\n## Verdict\n\npass\n")
+
+    def _phase_check(self, intent: Path, text: str):
+        folder = intent / "verification"
+        folder.mkdir(exist_ok=True)
+        (folder / "phase-check-inception.md").write_text(text, encoding="utf-8")
+
+    def test_phase_check_traceable_reads_only_the_shared_traceability_file(self):
+        ws, intent = self.new_run()
+        self._phase_check(intent, self.PHASE_CHECK)
+        (intent / "inception").mkdir(exist_ok=True)
+        (intent / "inception" / "traceability.json").write_text(
+            '{"requirements": [{"id": "FR-001", "stories": [], "units": []}]}', encoding="utf-8")
+        unit = intent / "construction" / "api-tasks"
+        unit.mkdir(parents=True)
+        (unit / "traceability.json").write_text(
+            '{"requirements": [{"id": "FR-009", "stories": [], "units": []}]}', encoding="utf-8")
+        ok, message = _check("phase_check_traceable", ws, "inception")
+        self.assertFalse(ok)
+        self.assertIn("GAP:FR-001", message)
+        self.assertNotIn("FR-009", message)
+
+    def test_phase_check_traceable_passes_with_a_clean_shared_file_and_no_unit_files(self):
+        ws, intent = self.new_run()
+        self._phase_check(intent, self.PHASE_CHECK)
+        (intent / "inception").mkdir(exist_ok=True)
+        (intent / "inception" / "traceability.json").write_text(
+            '{"requirements": [{"id": "FR-001", "stories": ["US-001"], "units": []}], '
+            '"stories": [{"id": "US-001", "units": ["UNIT-001"]}], "units": [{"id": "UNIT-001"}]}',
+            encoding="utf-8")
+        self.assertTrue(_check("phase_check_traceable", ws, "inception")[0])
+
+    def test_phase_check_traceable_fails_without_a_traceability_section(self):
+        ws, intent = self.new_run()
+        self._phase_check(intent, self.PHASE_CHECK.replace("## Traceability", "## Links"))
+        self.assertFalse(_check("phase_check_traceable", ws, "inception")[0])
+
     def test_review_freeze_passes_when_edit_is_reviewed_again(self):
         ws, intent = self.new_run()
         self.audit(intent, ("REVIEW_VERDICT", {"stage": "requirements-analysis", "verdict": "READY"}, None),

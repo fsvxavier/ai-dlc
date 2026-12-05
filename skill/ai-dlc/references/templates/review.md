@@ -1,11 +1,9 @@
-# Review: <stage name>
-
-<!-- Written by the reviewer pass only, one file per stage (or per Unit for a per-unit stage). Protocol: references/protocol/reviewer.md.
-The reviewer never edits the reviewed artifact. The lead adds the Dispositions section; the reviewer does not change its findings or verdict. -->
-
 **Reviewer:** <reviewer role>
 **Iteration:** <1, 2, ...>
 **Verdict:** <READY or NOT-READY>
+
+<!-- Written by the reviewer pass only, one file per stage (or per Unit for a per-unit stage). Protocol: references/protocol/reviewer.md.
+The reviewer never edits the reviewed artifact. The lead adds the Dispositions section; the reviewer does not change its findings or verdict. -->
 
 ## Findings
 

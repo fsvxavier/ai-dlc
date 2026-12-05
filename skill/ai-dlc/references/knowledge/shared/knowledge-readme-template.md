@@ -5,6 +5,7 @@ knowledge. The skill's own knowledge is in `references/knowledge/<role>/`; the f
 
 ## How it works
 
+The conductor and the stages read `aidlc/spaces/<space>/knowledge/` as optional team domain context when it holds files.
 Files placed in these folders are the team's own additions to the persona knowledge. Use them for:
 
 - Company coding standards and conventions

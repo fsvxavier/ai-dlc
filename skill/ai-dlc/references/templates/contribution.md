@@ -1,9 +1,7 @@
-# Contribution: <stage name>
+**Collaborator:** <role>
 
 <!-- One file per support role, written only by that role. The first line is matched to the role, so it stays exact.
 Protocol: references/protocol/collaborators.md. Keep the tokens AGREE: and OBJECT: in English. -->
-
-**Collaborator:** <role>
 
 ## Contribution
 

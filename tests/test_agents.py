@@ -29,15 +29,15 @@ ROLES = {
 TIER_OF = {
     "architect": "judgment",
     "compliance": "judgment",
-    "delivery": "judgment",
+    "design": "judgment",
+    "developer": "judgment",
     "devsecops": "judgment",
     "platform-engineer": "judgment",
     "product": "judgment",
-    "design": "execution",
-    "developer": "execution",
+    "quality": "judgment",
+    "delivery": "execution",
     "operations": "execution",
     "pipeline-deploy": "execution",
-    "quality": "execution",
     "architecture-reviewer": "review",
     "product-lead": "review",
     "composer": "compose",
@@ -179,6 +179,13 @@ class TestPersonaFiles(unittest.TestCase):
             for pattern in FORBIDDEN_IN_PERSONA:
                 self.assertIsNone(re.search(pattern, body), msg=f"{role}: {pattern}")
 
+    def test_every_heading_follows_a_blank_line(self):
+        for role, text in self.texts.items():
+            lines = text.replace("\r\n", "\n").split("\n")
+            for index, line in enumerate(lines[1:], start=1):
+                if line.startswith("## "):
+                    self.assertEqual(lines[index - 1].strip(), "", msg=f"{role}: no blank line before {line!r}")
+
     def test_bodies_have_the_common_sections(self):
         for role, text in self.texts.items():
             body = _body(text)
@@ -196,7 +203,11 @@ class TestPersonaFiles(unittest.TestCase):
 
     def test_reviewers_never_edit_the_artifact_they_review(self):
         for role in REVIEWERS:
-            self.assertRegex(_body(self.texts[role]), r"(?i)never (edit|write)", msg=role)
+            sections = [s for s in _sections(_body(self.texts[role])) if s.heading == "Boundaries"]
+            self.assertEqual(len(sections), 1, msg=role)
+            text = _normalized("\n".join(sections[0].body))
+            self.assertIn("Never write to the artifact under review", text, msg=role)
+            self.assertIn("Write exactly one review file", text, msg=role)
 
     def test_composer_carries_the_ars_rubric_and_both_sides_of_the_decision(self):
         body = _body(self.texts["composer"])
@@ -260,6 +271,46 @@ class TestMemorySeeds(unittest.TestCase):
             self.assertGreaterEqual(len(re.findall(r"(?m)^- ", text)), 3, msg=phase)
 
 
+class TestMemoryWiring(unittest.TestCase):
+    """The layer order, the seed copy at scaffold and the guard modes are the same in every file (task 14 I7, Minors)."""
+
+    ORDER = "org, team, project, phase"
+
+    def test_the_precedence_order_is_stated_the_same_way_everywhere(self):
+        paths = [MEMORY_DIR / "org.md", MEMORY_DIR / "team.md", MEMORY_DIR / "project.md",
+                 *sorted((MEMORY_DIR / "phases").glob("*.md")),
+                 KNOWLEDGE_DIR / "shared" / "rules-reading.md", REFS / "conductor.md"]
+        for path in paths:
+            prose = _normalized(re.sub(r"(?m)^> ?", "", path.read_text(encoding="utf-8")))
+            self.assertIn(self.ORDER, prose, msg=path.name)
+
+    def test_the_org_floor_is_written_in_the_reader_and_the_seeds(self):
+        for path in (MEMORY_DIR / "org.md", KNOWLEDGE_DIR / "shared" / "rules-reading.md", REFS / "conductor.md"):
+            prose = _normalized(re.sub(r"(?m)^> ?", "", path.read_text(encoding="utf-8")))
+            self.assertIn("Mandated and Forbidden rules of", prose, msg=path.name)
+
+    def test_only_strict_and_off_are_guard_modes_in_the_seeds(self):
+        for path in [*MEMORY_DIR.glob("*.md"), *MEMORY_DIR.glob("phases/*.md")]:
+            self.assertNotIn("relaxed", path.read_text(encoding="utf-8"), msg=path.name)
+
+    def test_org_seed_has_no_bolt_worktree_rule(self):
+        self.assertNotIn("Bolt", (MEMORY_DIR / "org.md").read_text(encoding="utf-8"))
+
+    def test_no_vendor_branded_branching_name_in_the_skill(self):
+        for path in sorted(SKILL_DIR.rglob("*.md")):
+            self.assertNotIn("GitHub", path.read_text(encoding="utf-8"), msg=str(path.relative_to(ROOT)))
+
+    def test_scaffold_seeds_the_layers_without_overwriting_and_leaves_phases_in_the_skill(self):
+        text = _normalized((STAGES_DIR / "initialization" / "workspace-scaffold.md").read_text(encoding="utf-8"))
+        self.assertIn("Copy each file only when its target is absent, and never overwrite an existing file", text)
+        self.assertIn("Copy `references/memory-seeds/org.md`, `team.md` and `project.md`", text)
+        self.assertIn("are not copied", text)
+
+    def test_conductor_records_the_scope_decision_under_the_conductor_stage(self):
+        self.assertIn("DECISION_RECORDED stage=conductor question_kind=scope",
+                      _normalized((REFS / "conductor.md").read_text(encoding="utf-8")))
+
+
 class TestTemplates(unittest.TestCase):
     NAMES = ("questions", "review", "contribution", "subagent-summary", "phase-check")
 
@@ -278,6 +329,21 @@ class TestTemplates(unittest.TestCase):
         self.assertIn("[Answer]:", text)
         protocol = (REFS / "protocol" / "questions.md").read_text(encoding="utf-8")
         self.assertIn("X) Other (please specify)", protocol)
+
+    def test_identity_line_is_the_first_line_of_each_file(self):
+        self.assertTrue(self.text["review"].startswith("**Reviewer:** "))
+        self.assertTrue(self.text["contribution"].startswith("**Collaborator:** "))
+
+    def test_no_h1_heading_in_the_review_or_contribution_template(self):
+        for name in ("review", "contribution"):
+            self.assertNotRegex(self.text[name], r"(?m)^# ", msg=name)
+
+    def test_guidance_comments_come_after_the_identity_line(self):
+        for name in ("review", "contribution"):
+            lines = self.text[name].split("\n")
+            comment_at = next(i for i, line in enumerate(lines) if line.lstrip().startswith("<!--"))
+            self.assertGreater(comment_at, 0, msg=name)
+            self.assertTrue(lines[0].startswith("**"), msg=name)
 
     def test_review_template_follows_the_reviewer_protocol(self):
         text = self.text["review"]
@@ -311,12 +377,14 @@ class TestTemplates(unittest.TestCase):
     def test_phase_check_template_follows_the_governance_protocol(self):
         text = self.text["phase-check"]
         self.assertIn("## Checks", text)
+        self.assertIn("## Traceability", text)
         self.assertIn("## Verdict", text)
         self.assertIn("pass", text)
         self.assertIn("stop", text)
         self.assertIn("Evidence:", text)
         protocol = (REFS / "protocol" / "governance.md").read_text(encoding="utf-8")
         self.assertIn("## Checks", protocol)
+        self.assertIn("## Traceability", protocol)
         self.assertIn("## Verdict", protocol)
 
     def test_state_template_declares_the_operation_opt_in_off(self):
@@ -346,10 +414,35 @@ class TestTraceabilitySchema(unittest.TestCase):
             path.write_text(json.dumps(example), encoding="utf-8")
             self.assertEqual(aidlc.sensor_traceability(path), [])
 
-    def test_a_missing_top_level_key_fails_the_schema(self):
+    def test_requirements_is_the_only_required_top_level_key(self):
+        self.assertEqual(self.schema.get("required"), ["requirements"])
+
+    def test_a_missing_requirements_key_fails_the_schema(self):
         example = _example_traceability()
-        del example["units"]
+        del example["requirements"]
         self.assertTrue(_errors(self.schema, example))
+
+    def test_stories_and_units_may_be_absent_until_later_stages_write_them(self):
+        self.assertEqual(_errors(self.schema, {"requirements": [{"id": "FR-001", "stories": [], "units": []}]}), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "traceability.json"
+            path.write_text(json.dumps({"requirements": [{"id": "FR-001", "stories": [], "units": []}]}),
+                            encoding="utf-8")
+            self.assertEqual(aidlc.sensor_traceability(path), ["GAP:FR-001"])
+
+    def test_an_unknown_top_level_key_fails_the_schema(self):
+        example = _example_traceability()
+        example["notes"] = []
+        self.assertTrue(_errors(self.schema, example))
+
+    def test_the_json_block_in_requirements_analysis_matches_the_schema(self):
+        stage = (STAGES_DIR / "inception" / "requirements-analysis.md").read_text(encoding="utf-8")
+        marker = stage.index("Write the shared traceability file")
+        match = re.search(r"^[ \t]*```json\n(.*?)\n[ \t]*```", stage[marker:], flags=re.DOTALL | re.MULTILINE)
+        self.assertIsNotNone(match, "no JSON block after the traceability instruction")
+        block = json.loads(match.group(1))
+        self.assertEqual(_errors(self.schema, block), [])
+        self.assertEqual([r["id"] for r in block["requirements"]], ["FR-001", "NFR-001"])
 
     def test_a_malformed_story_id_fails_the_schema(self):
         example = _example_traceability()
@@ -402,6 +495,32 @@ class TestRoleKnowledge(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for pattern in (r"\{\{", r"\bengine (?:workspace|worktree|config|audit|state|run|status)\b", r"\borchestrat", r"aidlc-worktree", r"aidlc-state\.ts"):
                 self.assertIsNone(re.search(pattern, text), msg=f"{path.name}: {pattern}")
+
+    def test_platform_knowledge_is_vendor_neutral(self):
+        """No vendor framework structure, construct hierarchy, API snippet or billing-vendor term (task 14 I4)."""
+        forbidden = [
+            (r"(?i)\bpillars?\b", "framework pillars"),
+            (r"(?i)game days?", "branded drill term"),
+            (r"(?i)\bconstructs?\b", "construct layer"),
+            (r"(?i)synthes", "synthesis step"),
+            (r"\bCDK\b|\.addPermission\(|\.grant[A-Z]\w+\(", "API snippet"),
+            (r"(?i)\bTTL\b", "TTL wording"),
+            (r"(?i)hot partition", "hot partition wording"),
+            (r"(?i)savings plan|instance-specific commitment|billing console", "vendor pricing term"),
+            (r"(?i)memory times duration", "function cost formula"),
+        ]
+        platform = sorted((KNOWLEDGE_DIR / "platform-engineer").glob("*.md"))
+        self.assertTrue(platform)
+        for path in platform:
+            text = path.read_text(encoding="utf-8")
+            for pattern, label in forbidden:
+                self.assertIsNone(re.search(pattern, text), msg=f"{path.name}: {label}")
+        definitions = (KNOWLEDGE_DIR / "platform-engineer" / "infrastructure-definitions.md").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"(?i)\bstacks?\b", definitions), msg="stack unit in infrastructure-definitions.md")
+
+    def test_no_synthesis_step_in_build_or_compliance_knowledge(self):
+        for name in ("pipeline-deploy/cicd-patterns.md", "compliance/regulatory-frameworks.md"):
+            self.assertIsNone(re.search(r"(?i)synthes", (KNOWLEDGE_DIR / name).read_text(encoding="utf-8")), msg=name)
 
     def test_links_between_knowledge_files_resolve(self):
         link = re.compile(r"\]\((\.\.?/[^)#\s]+\.md)(?:#[^)]*)?\)|`(\.\.?/[^`\s#]+\.md)(?:#[^`]*)?`")

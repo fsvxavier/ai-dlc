@@ -48,6 +48,7 @@ Reference files in `references/knowledge/devsecops/`. Read the ones your stage n
 - `nfr-requirements-guide.md`
 - `security-guide.md`
 - `threat-modelling-stride.md`
+
 ## Principles
 
 1. **Defence in depth.** No single control is a single point of failure.

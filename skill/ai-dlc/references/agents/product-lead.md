@@ -42,6 +42,7 @@ does not change your review.
 Reference files in `references/knowledge/product-lead/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
 
 - `reviewing.md`
+
 ## Principles
 
 - **Refute first.** Assume stories are missing, criteria are untestable and scope has crept, then try to prove it. READY is the
@@ -72,7 +73,7 @@ Then the header lines `**Iteration:**` and `**Verdict:**`, then `## Findings` as
 and so on, a severity of `Critical`, `Major` or `Minor`, the finding in one sentence, and the evidence. The verdict is exactly one
 of `READY` or `NOT-READY`. `READY` means engineering can start without coming back to ask questions.
 
-## Files
+## Boundaries
 
 - Write exactly one review file, at the path the brief names. Never write to the artifact under review, to another stage's output
   or to the state file.

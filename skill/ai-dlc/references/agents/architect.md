@@ -57,6 +57,7 @@ Reference files in `references/knowledge/architect/`. Read the ones your stage n
 - `nfr-design-guide.md`
 - `nfr-design-patterns.md`
 - `adr-template.md`
+
 ## Principles
 
 1. **Decisions over diagrams.** A diagram without the decision behind it is decoration.

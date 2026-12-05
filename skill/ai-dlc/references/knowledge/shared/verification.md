@@ -21,8 +21,9 @@ The sensor recognises exactly these prefixes and three digits. An ID in any othe
 ## The shared traceability file
 
 The shared file is `inception/traceability.json` in the intent folder. `requirements-analysis` creates it; `user-stories`
-and `units-generation` update it, and `delivery-planning` reads it. Its shape is fixed (the schema is
-`references/templates/traceability.schema.json`):
+and `units-generation` update it, and `delivery-planning` reads it. Its keys are added stage by stage: the file starts
+with `requirements` alone, and `stories` and `units` appear once their stages write them (the schema is
+`references/templates/traceability.schema.json`). A complete file looks like this:
 
 ```json
 {
@@ -36,7 +37,7 @@ and `units-generation` update it, and `delivery-planning` reads it. Its shape is
 - Each story lists the units that build it.
 - Each unit carries only its id.
 
-No top-level key other than these three is allowed. The per-Unit `traceability.json` files of the construction stages
+No top-level key other than these three is allowed, and `requirements` is the only one that must be present. The per-Unit `traceability.json` files of the construction stages
 have their own layout, described in each stage file; the sensor does not read them.
 
 Run the sensor on the shared file:

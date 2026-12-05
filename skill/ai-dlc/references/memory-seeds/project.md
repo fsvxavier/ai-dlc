@@ -1,7 +1,8 @@
 # Project-Level Rules
 
-> Project-specific specialisation and corrections, loaded after `org.md` and `team.md`. Precedence: for each topic the most
-> specific non-empty layer wins (project, then team, then org). The Mandated and Forbidden rules of org always apply.
+> Project-specific specialisation and corrections, loaded after `org.md` and `team.md`. Precedence, least to most specific:
+> org, team, project, phase. For each topic the most specific non-empty layer wins. The Mandated and Forbidden rules of org
+> always apply.
 > Populated by practices-discovery and the self-learning loop. Most teams do not need this layer: use it only for guidance
 > this one project needs beyond the team practice.
 
@@ -19,7 +20,7 @@
 
 ## Guard Policy
 
-<!-- Mode: strict, relaxed or off. Applies to this project's intents unless the person sets another value. -->
+<!-- Mode: strict or off. Applies to this project's intents unless the person sets another value. -->
 
 ## Deployment
 

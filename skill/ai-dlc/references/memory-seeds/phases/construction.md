@@ -1,7 +1,8 @@
 # Construction Phase Guardrails
 
 These rules apply to every stage whose `phase: construction` declares this phase layer. They sit between the org layer and
-the stage files: the most specific non-empty layer wins per topic, and the org Mandated and Forbidden rules always apply.
+the stage files. Precedence, least to most specific: org, team, project, phase; the most specific non-empty layer wins per topic,
+and the org Mandated and Forbidden rules always apply.
 
 ## Code Completeness
 

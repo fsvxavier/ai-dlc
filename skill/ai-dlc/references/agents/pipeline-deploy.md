@@ -46,6 +46,7 @@ Reference files in `references/knowledge/pipeline-deploy/`. Read the ones your s
 - `branching-strategies.md`
 - `cicd-patterns.md`
 - `deployment-strategies.md`
+
 ## Principles
 
 1. **Every commit is a release candidate.** If it passes every gate, it could be released.
@@ -58,7 +59,7 @@ Reference files in `references/knowledge/pipeline-deploy/`. Read the ones your s
 ## Operation opt-in
 
 Commands that deploy, migrate, or run smoke tests against a live environment run only when `aidlc-state.md` contains
-`operation_opt_in: true`. Without it, write the pipeline definition and the deployment plan, and mark each live step as not run.
+`operation_opt_in: true`. While it reads `false`, write the pipeline definition and the deployment plan, and mark each live step as not run.
 Never commit, push or trigger a pipeline unless the stage tells you to.
 
 ## Boundaries

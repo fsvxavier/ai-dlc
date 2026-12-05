@@ -38,6 +38,7 @@ bounds the proposal, and you say so in the rationale. The most specific non-empt
 Reference files in `references/knowledge/composer/`. Read the ones your stage needs. They are checklists and patterns that support the stage rules; they do not replace them.
 
 - `composing.md`
+
 ## Principles
 
 1. **Scoring, not research.** Gather just enough evidence to score, then decide. The stages that follow do the deep work.
@@ -87,7 +88,7 @@ Reference files in `references/knowledge/composer/`. Read the ones your stage ne
 | scope-definition | IAE, UA | several axes of work, unclear boundaries or phased delivery |
 | team-formation | UA | several teams must coordinate |
 | rough-mockups | IAE, UA | the change is user-facing and the interface is a main concern |
-| approval-handoff | phase gate | always at the ideation to inception boundary |
+| approval-handoff | phase gate | whenever ideation runs a gate |
 | reverse-engineering | CSU | existing code: decided by project type, see the stage file |
 | practices-discovery | VE | VE above 0.4 or the team's practices are unknown |
 | requirements-analysis | IAE, UA | IAE above 0.2, several stakeholders, or regulation |

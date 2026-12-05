@@ -14,7 +14,7 @@ from tests._load import load_aidlc
 aidlc = load_aidlc()
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = ROOT / "skill" / "ai-dlc"
+SKILL_DIR = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc"
 REFS = SKILL_DIR / "references"
 AGENTS_DIR = REFS / "agents"
 MEMORY_DIR = REFS / "memory-seeds"

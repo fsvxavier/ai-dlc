@@ -12,7 +12,7 @@ from tests._load import load_aidlc
 aidlc = load_aidlc()
 
 ROOT = Path(__file__).resolve().parent.parent
-SHARED_DIR = ROOT / "skill" / "ai-dlc" / "references" / "knowledge" / "shared"
+SHARED_DIR = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "references" / "knowledge" / "shared"
 
 SHARED_FILES = {
     "adding-a-repo.md",
@@ -55,7 +55,7 @@ class SharedFilesTest(unittest.TestCase):
         text = _shared_text("knowledge-readme-template.md")
         self.assertIn("The conductor and the stages read `aidlc/spaces/<space>/knowledge/` as optional team domain context",
                       text)
-        conductor = (ROOT / "skill" / "ai-dlc" / "references" / "conductor.md").read_text(encoding="utf-8")
+        conductor = (ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "references" / "conductor.md").read_text(encoding="utf-8")
         self.assertIn("`aidlc/spaces/<space>/knowledge/` is optional team domain context", conductor)
 
     def test_no_engine_or_source_syntax(self):
@@ -111,7 +111,7 @@ class AuditEventsTest(unittest.TestCase):
         self.assertIsNotNone(match)
         listed = set(re.findall(r"`([^`]+)`", match.group(1)))
         written = set()
-        for path in (ROOT / "skill" / "ai-dlc" / "references").rglob("*.md"):
+        for path in (ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "references").rglob("*.md"):
             for kind in re.findall(r"question_kind=([a-z][a-z_-]*)", path.read_text(encoding="utf-8")):
                 written.add("ceremony-<key>" if kind.startswith("ceremony-") else kind)
         self.assertEqual(listed, written)

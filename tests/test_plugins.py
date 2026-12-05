@@ -1,4 +1,4 @@
-"""Marketplace plugin folders (build_plugins.py): in sync with the sources, valid manifests, working hook paths."""
+"""The marketplace plugin (plugins/ai-dlc): one copy of the skill, manifests per tool, hooks that find the plugin root."""
 import json
 import os
 import subprocess
@@ -8,11 +8,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build_plugins.py"
 PLUGIN = ROOT / "plugins" / "ai-dlc"
-KIRO = ROOT / "plugins" / "ai-dlc-kiro"
-SKILL_SRC = ROOT / "skill" / "ai-dlc"
-AIDLC = SKILL_SRC / "scripts" / "aidlc.py"
+AIDLC = PLUGIN / "skills" / "ai-dlc" / "scripts" / "aidlc.py"
+HOOK_FILES = ("hooks/hooks.json", "cursor/hooks.json", "com.github.copilot/hooks/hooks.json")
+ROOT_VARS = ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT", "CURSOR_PLUGIN_ROOT", "COPILOT_PLUGIN_ROOT")
 
 
 def _load(path: Path) -> dict:
@@ -20,64 +19,67 @@ def _load(path: Path) -> dict:
 
 
 def _commands(node) -> list:
-    found = []
     if isinstance(node, dict):
-        for key, value in node.items():
-            if key in ("command", "bash") and isinstance(value, str):
-                found.append(value)
-            else:
-                found += _commands(value)
-    elif isinstance(node, list):
-        for item in node:
-            found += _commands(item)
-    return found
+        return [v for k, v in node.items() if k in ("command", "bash") and isinstance(v, str)] + \
+            [c for k, v in node.items() if not (k in ("command", "bash") and isinstance(v, str)) for c in _commands(v)]
+    if isinstance(node, list):
+        return [c for item in node for c in _commands(item)]
+    return []
 
 
-class BuildInSync(unittest.TestCase):
-    def test_committed_plugins_match_a_fresh_build(self):
-        result = subprocess.run([sys.executable, str(BUILD), "--check"], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+class SingleSource(unittest.TestCase):
+    def test_the_repository_holds_one_skill_md(self):
+        found = [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("SKILL.md")
+                 if ".git" not in p.parts and "evals" not in p.parts]
+        self.assertEqual(found, ["plugins/ai-dlc/skills/ai-dlc/SKILL.md"])
 
-    def test_plugin_skill_is_the_skill_without_evals(self):
-        for folder in (PLUGIN, KIRO):
-            copy = folder / "skills" / "ai-dlc"
-            self.assertTrue((copy / "SKILL.md").is_file())
-            self.assertFalse((copy / "evals").exists())
-            self.assertEqual((copy / "SKILL.md").read_bytes(), (SKILL_SRC / "SKILL.md").read_bytes())
+    def test_reviewer_agents_are_not_duplicated(self):
+        bodies = {}
+        for path in list(PLUGIN.rglob("aidlc-reviewer*")) + list((ROOT / "adapters").rglob("aidlc-reviewer*")):
+            bodies.setdefault(path.read_bytes(), []).append(path.relative_to(ROOT).as_posix())
+        self.assertEqual([paths for paths in bodies.values() if len(paths) > 1], [])
 
 
 class Manifests(unittest.TestCase):
-    def test_each_tool_manifest_names_the_plugin(self):
-        for rel in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".cursor-plugin/plugin.json",
-                    ".github/plugin/plugin.json"):
+    def test_each_manifest_names_the_plugin(self):
+        for rel in ("plugin.json", ".claude-plugin/plugin.json", ".cursor-plugin/plugin.json"):
             with self.subTest(manifest=rel):
                 data = _load(PLUGIN / rel)
                 self.assertEqual(data["name"], "ai-dlc")
                 self.assertRegex(data["version"], r"^\d+\.\d+\.\d+$")
-        kiro = _load(KIRO / "plugin.json")
-        for key in ("$schema", "name", "version", "description", "author", "keywords"):
-            self.assertIn(key, kiro)
+        root = _load(PLUGIN / "plugin.json")
+        for key in ("$schema", "description", "author", "keywords"):
+            self.assertIn(key, root)
 
-    def test_manifest_paths_exist_inside_the_plugin(self):
-        for rel in (".codex-plugin/plugin.json", ".cursor-plugin/plugin.json", ".github/plugin/plugin.json"):
-            data = _load(PLUGIN / rel)
-            for key in ("skills", "agents", "hooks"):
-                if key in data:
-                    with self.subTest(manifest=rel, key=key):
-                        self.assertTrue(data[key].startswith("./"))
-                        self.assertTrue((PLUGIN / data[key]).exists(), data[key])
+    def test_versions_agree(self):
+        versions = {_load(PLUGIN / rel)["version"] for rel in
+                    ("plugin.json", ".claude-plugin/plugin.json", ".cursor-plugin/plugin.json")}
+        versions |= {_load(ROOT / rel)["plugins"][0].get("version", next(iter(versions)))
+                     for rel in (".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json")}
+        self.assertEqual(len(versions), 1, versions)
+
+    def test_cursor_manifest_paths_exist(self):
+        data = _load(PLUGIN / ".cursor-plugin" / "plugin.json")
+        for key in ("skills", "agents", "hooks"):
+            with self.subTest(key=key):
+                self.assertTrue(data[key].startswith("./"))
+                self.assertTrue((PLUGIN / data[key]).exists(), data[key])
+
+    def test_fixed_component_paths_exist(self):
+        for rel in ("skills/ai-dlc/SKILL.md", "agents/aidlc-reviewer.md", "hooks/hooks.json",
+                    "com.github.copilot/agents/aidlc-reviewer.agent.md", "com.github.copilot/hooks/hooks.json"):
+            with self.subTest(path=rel):
+                self.assertTrue((PLUGIN / rel).is_file())
 
     def test_catalogs_point_at_the_plugin(self):
-        claude = _load(ROOT / ".claude-plugin" / "marketplace.json")
-        self.assertEqual(claude["owner"]["name"], "fsvxavier")
-        self.assertEqual(claude["plugins"][0]["source"], "./plugins/ai-dlc")
-        codex = _load(ROOT / ".agents" / "plugins" / "marketplace.json")
-        entry = codex["plugins"][0]
+        for rel in (".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json"):
+            data = _load(ROOT / rel)
+            self.assertEqual(data["owner"]["name"], "fsvxavier")
+            self.assertEqual(data["plugins"][0]["source"], "./plugins/ai-dlc")
+        entry = _load(ROOT / ".agents" / "plugins" / "marketplace.json")["plugins"][0]
         self.assertEqual(entry["source"], {"source": "local", "path": "./plugins/ai-dlc"})
         self.assertIn(entry["policy"]["installation"], ("AVAILABLE", "INSTALLED_BY_DEFAULT", "NOT_AVAILABLE"))
         self.assertIn("category", entry)
-        cursor = _load(ROOT / ".cursor-plugin" / "marketplace.json")
-        self.assertEqual(cursor["plugins"][0]["source"], "./plugins/ai-dlc")
 
 
 class PluginHooks(unittest.TestCase):
@@ -90,35 +92,28 @@ class PluginHooks(unittest.TestCase):
         self._tmp.cleanup()
 
     def _env(self, **extra) -> dict:
-        env = {k: v for k, v in os.environ.items()
-               if k not in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT", "CURSOR_PLUGIN_ROOT", "COPILOT_PLUGIN_ROOT",
-                            "CLAUDE_PROJECT_DIR")}
+        env = {k: v for k, v in os.environ.items() if k not in ROOT_VARS + ("CLAUDE_PROJECT_DIR",)}
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env.update(extra)
         return env
 
     def _run(self, command: str, payload: dict, env: dict):
-        return subprocess.run(command, shell=True, input=json.dumps(payload).encode(), capture_output=True, env=env)
+        return subprocess.run(command, shell=True, input=json.dumps(payload).encode(), capture_output=True,
+                              env=env, cwd=self.project)
 
-    def test_hooks_use_no_installer_placeholder(self):
-        for rel in ("hooks/hooks.json", "cursor/hooks.json", "copilot/hooks.json"):
-            text = (PLUGIN / rel).read_text(encoding="utf-8")
-            self.assertNotIn("{{SKILL_DIR}}", text)
-            self.assertIn("CLAUDE_PLUGIN_ROOT", text)
-
-    def test_claude_hook_denies_through_the_plugin_root(self):
+    def test_hook_denies_through_each_plugin_root_variable(self):
         subprocess.run([sys.executable, str(AIDLC), "init", "--label", "x", "--scope", "feature",
                         "--root", str(self.project)], check=True, capture_output=True)
         command = next(c for c in _commands(_load(PLUGIN / "hooks/hooks.json")) if "pre-tool" in c)
         payload = {"cwd": str(self.project), "tool_name": "Write", "tool_input": {"file_path": "src/app.py"}}
-        for variable in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        for variable in ROOT_VARS:
             with self.subTest(variable=variable):
                 result = self._run(command, payload, self._env(**{variable: str(PLUGIN)}))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_hooks_do_nothing_without_a_plugin_root(self):
-        for rel in ("hooks/hooks.json", "cursor/hooks.json", "copilot/hooks.json"):
+        for rel in HOOK_FILES:
             for command in _commands(_load(PLUGIN / rel)):
                 with self.subTest(file=rel):
                     result = self._run(command, {"cwd": str(self.project), "prompt": "hi"}, self._env())

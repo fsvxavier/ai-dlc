@@ -42,7 +42,7 @@ FALLBACK_EXCLUDED_DIRS = {
     ".pytest_cache",
 }
 # Fallback: path prefixes (relative to root, as tuples of parts) never scanned.
-FALLBACK_EXCLUDED_PREFIXES = [("evals", "runs"), ("skill", "ai-dlc", "evals", "runs")]
+FALLBACK_EXCLUDED_PREFIXES = [("evals", "runs"), ("plugins", "ai-dlc", "skills", "ai-dlc", "evals", "runs")]
 
 EXCLUDED_FILES = {Path("tests/test_repo.py")}
 BINARY_PROBE_BYTES = 8192
@@ -157,7 +157,7 @@ class TestIterRepoTextFiles(unittest.TestCase):
 
 class TestLayout(unittest.TestCase):
     def test_skill_dir_exists(self):
-        self.assertTrue((ROOT / "skill" / "ai-dlc").is_dir())
+        self.assertTrue((ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc").is_dir())
 
 
 if __name__ == "__main__":

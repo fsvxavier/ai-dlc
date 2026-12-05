@@ -12,7 +12,7 @@ from tests._load import SCRIPT_PATH, load_aidlc
 
 aidlc = load_aidlc()
 FIXTURE_SKILL = Path(__file__).resolve().parent / "fixtures" / "mini-skill"
-TEMPLATE = Path(__file__).resolve().parent.parent / "skill" / "ai-dlc" / "references" / "templates" / "aidlc-state.md"
+TEMPLATE = Path(__file__).resolve().parent.parent / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "references" / "templates" / "aidlc-state.md"
 TODAY = date(2026, 12, 5)
 
 

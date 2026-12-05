@@ -11,7 +11,7 @@ from tests.test_repo import VENDOR_PATTERNS
 aidlc = load_aidlc()
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = ROOT / "skill" / "ai-dlc"
+SKILL_DIR = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc"
 SCOPES_DIR = SKILL_DIR / "references" / "scopes"
 SCRIPT = SKILL_DIR / "scripts" / "aidlc.py"
 

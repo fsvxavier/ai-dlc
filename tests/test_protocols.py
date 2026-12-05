@@ -11,7 +11,7 @@ from tests._load import load_aidlc
 aidlc = load_aidlc()
 
 ROOT = Path(__file__).resolve().parent.parent
-REFERENCES_DIR = ROOT / "skill" / "ai-dlc" / "references"
+REFERENCES_DIR = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "references"
 PROTOCOL_DIR = REFERENCES_DIR / "protocol"
 
 # Part A: written by the conductor and protocol Part A dispatch.

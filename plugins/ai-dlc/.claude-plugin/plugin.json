@@ -1,0 +1,21 @@
+{
+  "name": "ai-dlc",
+  "version": "0.2.0",
+  "description": "AI-Driven Development Life Cycle: a gated, auditable process from intent to operation, sized to the task (lean fix to full system), with human approval at every gate.",
+  "author": {
+    "name": "fsvxavier",
+    "url": "https://github.com/fsvxavier"
+  },
+  "homepage": "https://github.com/fsvxavier/ai-dlc",
+  "repository": "https://github.com/fsvxavier/ai-dlc",
+  "license": "Apache-2.0",
+  "keywords": [
+    "ai-dlc",
+    "aidlc",
+    "workflow",
+    "requirements",
+    "design",
+    "approval-gates",
+    "audit"
+  ]
+}

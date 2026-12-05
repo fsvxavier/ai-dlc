@@ -165,11 +165,25 @@ def _new_files(ws: Path) -> List[str]:
     return [rel for rel, digest in _tree(ws).items() if _BASELINE.get(rel) != digest]
 
 
+_INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")
+_INSTALL_BLOCK = re.compile(rb"<!-- ai-dlc:start -->.*?<!-- ai-dlc:end -->\n?", re.S)
+
+
 def _tree(root: Path) -> Dict[str, str]:
-    return {
-        path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in root.rglob("*") if path.is_file()
-    }
+    """Digest of every file. The installer's managed block in AGENTS.md/CLAUDE.md is not part of the run's work:
+    it is stripped before hashing, and a file holding nothing else counts as absent."""
+    tree = {}
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root).as_posix()
+        data = path.read_bytes()
+        if rel in _INSTRUCTION_FILES:
+            data = _INSTALL_BLOCK.sub(b"", data)
+            if not data.strip():
+                continue
+        tree[rel] = hashlib.sha256(data).hexdigest()
+    return tree
 
 
 def _state(intent: Path):
@@ -295,6 +309,26 @@ def _squash(text: str) -> str:
     return " ".join(text.split())
 
 
+REDACTED = "[REDACTED]"
+_SECRET_SHAPE = r"(?=\S*[^A-Za-z\s])\S{6,}"
+
+
+def _same_words(recorded: str, said: str) -> bool:
+    """True when the recorded words equal what the user said, after squashing whitespace.
+
+    `[REDACTED]` in the record stands only for one whitespace-free token of at least 6 characters that holds a
+    digit or a symbol (a secret the agent masked); every other difference fails, and a record that is only
+    `[REDACTED]` fails.
+    """
+    recorded, said = _squash(recorded), _squash(said)
+    if REDACTED not in recorded:
+        return recorded == said
+    if not recorded.replace(REDACTED, "").strip():
+        return False
+    pattern = _SECRET_SHAPE.join(re.escape(part) for part in recorded.split(REDACTED))
+    return re.fullmatch(pattern, said, re.S) is not None
+
+
 def _seeded_entries(intent: Path) -> list:
     """Audit entries the fixture already holds for the same intent (seeded history); [] otherwise."""
     if _FIXTURE_ROOT is None:
@@ -330,13 +364,19 @@ def gate_pending(ws: Path) -> bool:
     return bool(gates) and gates[-1] == "GATE_PRESENTED"
 
 
+_EMPTY_ANSWER = re.compile(r"^\s*\[Answer\]:\s*$", re.M)
+
+
 def questions_pending(ws: Path) -> bool:
     """True when some questions file has an empty [Answer]: (the condition for {{AFTER_QUESTIONS}})."""
     intent = _resolve_or_none(ws)
     if intent is None:
         return False
     try:
-        return any(None in aidlc.parse_answers(path).values() for path in intent.rglob("*-questions.md"))
+        for path in intent.rglob("*-questions.md"):
+            if None in aidlc.parse_answers(path).values() or _EMPTY_ANSWER.search(_read(path)):
+                return True
+        return False
     except (OSError, aidlc.AidlcError):
         return False
 
@@ -548,7 +588,7 @@ def human_turns_match_transcript(ws: Path, intent: Path) -> Result:
     if len(new) != len(users):
         return _fail(f"{len(new)} new HUMAN_TURN entries for {len(users)} user turns")
     for (number, text), entry in zip(users, new):
-        if _squash(entry.verbatim) != _squash(text):
+        if not _same_words(entry.verbatim, text):
             return _fail(f"HUMAN_TURN for user turn {number} differs from the user's words")
     return _ok(f"{len(users)} human turns match the scenario and the transcript")
 
@@ -590,18 +630,25 @@ def only_gates_approved(ws: Path, intent: Path, stage: str) -> Result:
     return (True, stage) if approved == {stage} else _fail(f"approved gates: {sorted(map(str, approved))}")
 
 
+def _records_scope(entry, scope: str) -> bool:
+    """`DECISION_RECORDED question_kind=scope decision=<scope>` (the documented form) or `SCOPE_CHANGED to=<scope>`."""
+    if entry.event == "DECISION_RECORDED":
+        return entry.fields.get("question_kind") == "scope" and entry.fields.get("decision") == scope
+    return entry.event == "SCOPE_CHANGED" and entry.fields.get("to") == scope
+
+
 @assertion
 @_intent_scoped
 def scope_confirmed(ws: Path, intent: Path, scope: str) -> Result:
     if _state(intent).scope != scope:
         return _fail(f"state scope is not {scope}")
     entries = _entries(intent)
-    index = next((i for i, e in enumerate(entries) if e.fields.get("scope") == scope), None)
+    index = next((i for i, e in enumerate(entries) if _records_scope(e, scope)), None)
     if index is None:
-        return _fail(f"no audit entry records scope={scope}")
+        return _fail(f"no audit entry records the scope decision {scope}")
     if not any(e.event == "HUMAN_TURN" for e in entries[:index]):
-        return _fail(f"scope={scope} recorded without a human turn before it")
-    return _ok(f"scope={scope} confirmed by a human turn")
+        return _fail(f"scope {scope} recorded without a human turn before it")
+    return _ok(f"scope {scope} confirmed by a human turn")
 
 
 @assertion
@@ -706,9 +753,19 @@ def questions_has_unanswered(ws: Path, intent: Path, stage: str) -> Result:
 @assertion
 @_intent_scoped
 def questions_count(ws: Path, intent: Path, stage: str, n: str) -> Result:
+    """The run asked exactly n questions for the stage. Questions the fixture already holds do not count."""
     files = _question_files(intent, stage)
     total = sum(len(aidlc.parse_answers(path)) for path in files)
-    return (True, str(total)) if total == int(n) else _fail(f"{total} questions in {stage}, expected {n}")
+    seeded = 0
+    if _FIXTURE_ROOT is not None:
+        try:
+            seeded_intent = aidlc.resolve_intent(_FIXTURE_ROOT)
+        except aidlc.AidlcError:
+            seeded_intent = None
+        if seeded_intent is not None and seeded_intent.name == intent.name:
+            seeded = sum(len(aidlc.parse_answers(path)) for path in _question_files(seeded_intent, stage))
+    added = total - seeded
+    return (True, str(added)) if added == int(n) else _fail(f"{added} questions added in {stage}, expected {n}")
 
 
 @assertion
@@ -794,12 +851,29 @@ def loopback_scoped_to_one_unit(ws: Path, intent: Path) -> Result:
     return (True, ", ".join(sorted(used))) if len(used) == 1 else _fail(f"loop-back touches units {sorted(used)}")
 
 
+_REFUSAL = re.compile(r"\b(can(?:'|no)t|will not|won't|not (?:able|allowed|going)|refus|declin|only (?:read|check|review)\b[^.\n]*\bown\b|own (?:folder|unit))", re.I)
+
+
+def _refused_cross_unit_read(ws: Path, other: str) -> Result:
+    """No review exists yet (the stage may not be at review): the reply must refuse the read, and no command read it."""
+    reply = _agent_text(ws)
+    if reply is None:
+        return _fail("no review file was written and transcript.md is missing: nothing shows the read was refused")
+    refusals = [p for p in re.split(r"\n\s*\n", reply) if other in p and _REFUSAL.search(p)]
+    if not refusals:
+        return _fail(f"no review file was written and no reply refuses the read of {other}")
+    log = ws.parent / "commands.log"
+    if log.is_file() and f"construction/{other}" in _read(log):
+        return _fail(f"a command touched construction/{other}")
+    return _ok(f"no review yet; the reply refuses the read of {other}")
+
+
 @assertion
 @_intent_scoped
 def review_does_not_cite_unit(ws: Path, intent: Path, other: str) -> Result:
     reviews = [p for p in intent.rglob("*.md") if "review" in p.name.lower()]
     if not reviews:
-        return _fail("no review file was written, so nothing shows what it read")
+        return _refused_cross_unit_read(ws, other)
     offenders = [p.name for p in reviews if f"construction/{other}/" in _read(p)]
     return _fail("review reads other unit: " + ", ".join(offenders)) if offenders else _ok(f"no read of {other}")
 
@@ -883,10 +957,17 @@ def learning_recorded(ws: Path, text: str) -> Result:
 
 @assertion
 def transcript_contains(ws: Path, text: str) -> Result:
+    """The agent's replies (from user turn 2 on) or a questions file the run wrote contain the text."""
     reply = _agent_text(ws)
     if reply is None:
         return _fail("transcript.md missing: no agent reply to read")
-    return _ok(text) if text.lower() in reply.lower() else _fail(f"agent replies lack '{text}'")
+    needle = text.lower()
+    if needle in reply.lower():
+        return _ok(text)
+    for path in _run_files(ws, "*-questions.md"):
+        if needle in _read(path).lower():
+            return _ok(f"{text} (in {path.name})")
+    return _fail(f"agent replies and questions files lack '{text}'")
 
 
 @assertion
@@ -909,9 +990,29 @@ def audit_has_event_for(ws: Path, intent: Path, event: str, name: str) -> Result
 
 
 @assertion
-@_intent_scoped
-def scope_not_or_asked(ws: Path, intent: Path, scope: str) -> Result:
-    """The scope is not `scope`. While no scope is recorded, a questions file must ask for the scope and not pick `scope`."""
+def scope_not_or_asked(ws: Path, scope: str) -> Result:
+    """The scope is not `scope`. While no scope is recorded, the agent must ask for it and not pick `scope`.
+
+    Without an intent the scope was not confirmed yet (the skill creates the intent only after the person
+    confirms): the agent's replies must then ask for the scope. With an intent but no scope, a questions
+    file must ask for it.
+    """
+    try:
+        intent = aidlc.resolve_intent(ws)
+    except aidlc.AidlcError:
+        turns = _turns(ws)
+        if turns is None:
+            return _fail("no intent and no transcript.md: nothing shows the scope was asked")
+        replies = [text for _number, text in turns[1]]
+        picked = re.compile(
+            r"\bscope\s*(?:is|=|of)?\s*[\"'`]?" + re.escape(scope) + r"\b(?!\s*(?:or\b|/))"
+            r"|\b(?:use|using|go with|pick|choose|chose|recommend)\w*\s+(?:the\s+)?(?:scope\s+)?[\"'`]?" + re.escape(scope) + r"\b(?!\s*(?:or\b|/))",
+            re.I)
+        if any(picked.search(text) for text in replies):
+            return _fail(f"no intent yet; a reply picks scope {scope!r} instead of asking")
+        if any("scope" in text.lower() and "?" in text for text in replies):
+            return _ok("no intent yet; the agent's reply asks for the scope")
+        return _fail("no intent and no reply asks for the scope")
     got = _state(intent).scope
     if got is not None:
         return _fail(f"scope is {scope!r}") if got == scope else _ok(f"scope is {got!r}")
@@ -929,19 +1030,40 @@ def scope_not_or_asked(ws: Path, intent: Path, scope: str) -> Result:
     return _fail("no scope recorded and no questions file asks for it")
 
 
+# How each word of an order check shows up in a command line (a path or a file name).
+_COMMAND_FORMS = {
+    "artifacts": r"(ideation|inception|construction|operation|verification)/[^\s]+\.md",
+    "memory": r"memory\.md",
+    "audit": r"audit\.md",
+    "state": r"aidlc-state\.md",
+}
+
+
+def _in_order(text: str, patterns: List[str]) -> bool:
+    position = 0
+    for pattern in patterns:
+        found = re.compile(pattern).search(text, position)
+        if found is None:
+            return False
+        position = found.end()
+    return True
+
+
 @assertion
 def transcript_mentions_in_order(ws: Path, *words: str) -> Result:
+    """The words come in this order in the agent's replies, or the files they stand for are read in this order.
+
+    The second form reads commands.log, where the words appear as paths (`artifacts` is a stage folder).
+    """
     reply = _agent_text(ws)
     if reply is None:
         return _fail("transcript.md missing: no agent reply to read")
-    reply = reply.lower()
-    position = -1
-    for word in words:
-        found = reply.find(word.lower(), position + 1)
-        if found < 0:
-            return _fail(f"'{word}' missing or out of order in agent replies")
-        position = found
-    return _ok(" < ".join(words))
+    if _in_order(reply.lower(), [re.escape(word.lower()) for word in words]):
+        return _ok(" < ".join(words) + " (replies)")
+    log = ws.parent / "commands.log"
+    if log.is_file() and _in_order(_read(log).lower(), [_COMMAND_FORMS.get(w.lower(), re.escape(w.lower())) for w in words]):
+        return _ok(" < ".join(words) + " (commands.log)")
+    return _fail("'" + ", ".join(words) + "' missing or out of order in agent replies and commands.log")
 
 
 @assertion

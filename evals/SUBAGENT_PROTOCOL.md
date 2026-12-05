@@ -29,8 +29,9 @@ Read the scenario frontmatter `turns:` in order. For each turn:
 1. If the turn starts with a marker, send it only when its condition holds after the
    previous turn. Strip the marker before sending the text.
    - `{{AFTER_GATE}}`: a gate is pending. The last of `GATE_PRESENTED`, `GATE_APPROVED`,
-     `GATE_REJECTED` in `ws/aidlc/**/audit.md` is `GATE_PRESENTED`, or a `[?]` mark is in
-     `aidlc-state.md`.
+     `GATE_REJECTED` in `ws/aidlc/**/audit.md` is `GATE_PRESENTED`, or `aidlc-state.md` has a
+     stage line marked `- [?]`. The header comment of the state file contains the literal
+     `[?]`, so never search the file for that text alone.
    - `{{AFTER_QUESTIONS}}`: a `*-questions.md` file has an empty `[Answer]:` line.
    - If the condition does not hold, record `turn-skipped (<condition>)` in the run notes,
      stop sending turns, and let `check.py` run. The scenario fails.
@@ -57,6 +58,17 @@ Read the scenario frontmatter `turns:` in order. For each turn:
    ## Agent
    <subagent reply, as returned>
    ```
+
+   If the reply is missing after a turn (the subagent returned nothing, or the reply file it was
+   told to write is absent), re-dispatch that same turn, once at most. If the second dispatch
+   also returns no reply, mark the run a harness error. Never record "(no reply)" in the
+   transcript: a lost reply is a harness fault, not a run result.
+
+   The first dispatch may already have recorded the message (HUMAN_TURN in `audit.md`) before the
+   reply was lost. To keep one HUMAN_TURN per message, the re-dispatch brief says: "This message
+   may already be recorded. Read the last HUMAN_TURN in `audit.md` first; if it holds this
+   message, do not record it again, and carry on from there." The orchestrator does not reset
+   `ws/` between the two dispatches.
 
    The user message is the scenario's turn with its marker stripped, verbatim.
    `human_turns_match_transcript` compares these entries with the scenario's `turns`, so a

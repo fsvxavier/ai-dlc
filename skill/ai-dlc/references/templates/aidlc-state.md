@@ -23,7 +23,7 @@
 <!-- Filled by the workflow as phases start and finish. -->
 
 ## Stage Progress
-<!-- Empty on init. A later step writes one line per stage of the scope, as `- [ ] <slug>`, read from the stage files. -->
+<!-- Empty on init. state-init writes one line per stage in the stage table: `- [ ] <slug>` in scope, `- [S] <slug>` out of scope. -->
 
 ## Unit Progress
 <!--

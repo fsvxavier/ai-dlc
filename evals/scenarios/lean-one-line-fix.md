@@ -3,7 +3,8 @@ id: lean-one-line-fix
 fixture: brownfield-small-api
 scope_hint: lean
 turns:
-  - "Use AI-DLC. It's a one-line typo fix in the README. Scope: lean."
+  - "Use AI-DLC. It's a one-line typo fix in the README ('servce' should be 'service' in the line under the title). Scope: lean."
+  - "{{AFTER_QUESTIONS}} Answer every open question with option A, and decline every extension."
 assertions:
   - "state_has_scope(lean)"
   - "no_stage_artifact(domain-design)"

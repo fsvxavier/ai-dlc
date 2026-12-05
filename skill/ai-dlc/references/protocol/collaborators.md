@@ -28,6 +28,10 @@ Rules:
 - A role writes only its own file. The lead never edits a contribution file.
 - The contribution files are part of the stage record. Keep them when the stage completes.
 
+When the person names human contributors and relays their verdicts in chat, write one file per person, `<stage folder>/contributions/<name>.md`,
+with `**Collaborator:** <name>` as the first line, then `## Positions` with each relayed `AGREE:` or `OBJECT:` line. End the file with
+`(relayed by the person in chat)`. Writing the person's own relayed words is recording, not editing a contribution. Cite each `OBJECT` at the gate.
+
 ## Round 1: blind review
 
 Each support role reads the draft and the stage's inputs, and nothing from the other roles. Roles are blind to each other in round 1,

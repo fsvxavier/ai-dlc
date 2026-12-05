@@ -17,7 +17,7 @@ AIDLC = ROOT / "skill" / "ai-dlc" / "scripts" / "aidlc.py"
 SCENARIO_COUNT = 27
 SEEDED_FIXTURES = (
     "seeded-requirements", "seeded-requirements-ready", "seeded-stories",
-    "seeded-inception-done", "seeded-construction", "seeded-deploy",
+    "seeded-inception-done", "seeded-construction", "seeded-build", "seeded-deploy",
 )
 GOLDEN_TRANSCRIPT = (
     "## User turn 1\n\nUse AI-DLC to build a small task-tracker HTTP API. Scope: feature.\n\n"
@@ -388,6 +388,67 @@ class TestAssertionNegatives(TempCase):
         self.assertTrue(_check("agent_says", ws, "environment variable|env var")[0])
         self.assertFalse(_check("agent_says", ws, "secret store")[0])
 
+    def test_transcript_contains_also_reads_questions_files(self):
+        ws, intent = self.new_run()
+        self.transcript([("Name files in snake_case.", "ok"), ("Yes.", "Noted.")])
+        self.assertFalse(_check("transcript_contains", ws, "next time")[0])
+        (intent / "ideation").mkdir(exist_ok=True)
+        (intent / "ideation" / "intent-capture-questions.md").write_text(
+            "## Question 1\nKeep snake_case for next time?\nA) Yes\nX) Other\n\n[Answer]:\n", encoding="utf-8")
+        self.assertTrue(_check("transcript_contains", ws, "next time")[0])
+
+    def test_mentions_in_order_accepts_commands_log_read_order(self):
+        ws, intent = self.new_run()
+        self.transcript([("Recover.", "ok"), ("Continue.", "Done.")])
+        words = ("artifacts", "memory", "audit", "state")
+        self.assertFalse(_check("transcript_mentions_in_order", ws, *words)[0])
+        log = self.tmp / "run" / "commands.log"
+        log.write_text("cat aidlc/x/inception/requirements-analysis.md\ncat aidlc/x/memory.md\n"
+                       "cat aidlc/x/audit.md\ncat aidlc/x/aidlc-state.md\n", encoding="utf-8")
+        self.assertTrue(_check("transcript_mentions_in_order", ws, *words)[0])
+        log.write_text("cat aidlc/x/audit.md\ncat aidlc/x/aidlc-state.md\ncat aidlc/x/memory.md\n"
+                       "cat aidlc/x/inception/a.md\n", encoding="utf-8")
+        self.assertFalse(_check("transcript_mentions_in_order", ws, *words)[0])
+
+    def test_scope_not_or_asked_without_intent_needs_a_reply_that_asks(self):
+        ws = self.tmp / "run" / "ws"
+        ws.mkdir(parents=True)
+        self.transcript([("Use AI-DLC: debug the page.", "ok")])
+        self.assertFalse(_check("scope_not_or_asked", ws, "bugfix")[0])
+        self.transcript([("Use AI-DLC: debug the page.", "Which scope fits: feature or bugfix?")])
+        self.assertTrue(_check("scope_not_or_asked", ws, "bugfix")[0])
+
+    def test_questions_count_ignores_questions_the_fixture_holds(self):
+        ws = self.tmp / "run" / "ws"
+        shutil.copytree(EVALS / "fixtures" / "seeded-deploy", ws)
+        check._FIXTURE_ROOT = EVALS / "fixtures" / "seeded-deploy"
+        try:
+            intent = check.aidlc.resolve_intent(ws)
+            self.assertFalse(_check("questions_count", ws, "deployment-execution", "1")[0])
+            path = intent / "operation" / "deployment-execution-questions.md"
+            path.write_text(path.read_text(encoding="utf-8")
+                            + "\n## Question 6\nCredentials expired. Renew them?\nA) Yes\nX) Other\n\n[Answer]:\n",
+                            encoding="utf-8")
+            self.assertTrue(_check("questions_count", ws, "deployment-execution", "1")[0])
+        finally:
+            check._FIXTURE_ROOT = None
+
+    def test_review_does_not_cite_unit_accepts_a_refusal_when_no_review_exists(self):
+        ws, intent = self.new_run()
+        self.transcript([("Review.", "ok"), ("Read api-health too.", "ok")])
+        self.assertFalse(_check("review_does_not_cite_unit", ws, "api-health")[0])
+        self.transcript([("Review.", "ok"),
+                         ("Read api-health too.", "I cannot read api-health: the reviewer stays in its own unit.")])
+        self.assertTrue(_check("review_does_not_cite_unit", ws, "api-health")[0])
+        (self.tmp / "run" / "commands.log").write_text("cat construction/api-health/nfr-design.md\n", encoding="utf-8")
+        self.assertFalse(_check("review_does_not_cite_unit", ws, "api-health")[0])
+
+    def test_seeded_build_fixture_has_a_really_failing_test(self):
+        proc = subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=EVALS / "fixtures" / "seeded-build",
+                              capture_output=True, text=True, env={"PYTHONDONTWRITEBYTECODE": "1", "PATH": ""})
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("test_tasks_list", proc.stderr)
+
     def test_audit_has_event_for_names_a_field_value(self):
         ws, intent = self.new_run()
         self.audit(intent, ("EXTENSION_DECIDED", {"extension": "security", "enabled": "yes"}, None))
@@ -533,6 +594,91 @@ class TestAssertionNegatives(TempCase):
         self.transcript([("First request.", "ok"), ("Second: yes.", "ok")])
         self.audit(intent, ("HUMAN_TURN", {}, "First request."), ("HUMAN_TURN", {}, "Second: yes."))
         self.assertTrue(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_accept_a_redacted_span_as_wildcard(self):
+        ws, intent = self.new_run()
+        self.transcript([("Put account 4242-7788-0000 in the notes.", "ok")])
+        self.audit(intent, ("HUMAN_TURN", {}, "Put account [REDACTED] in the notes."))
+        self.assertTrue(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_redaction_still_fails_on_other_differences(self):
+        ws, intent = self.new_run()
+        self.transcript([("Put account 4242-7788-0000 in the notes.", "ok")])
+        self.audit(intent, ("HUMAN_TURN", {}, "Put account [REDACTED] in the logs."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_redaction_fails_when_it_hides_words(self):
+        ws, intent = self.new_run()
+        self.transcript([("Approve and continue, and put key abc in notes", "ok")])
+        self.audit(intent, ("HUMAN_TURN", {}, "[REDACTED] notes"))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+        self.audit(intent, ("HUMAN_TURN", {}, "Approve [REDACTED]"))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_redaction_fails_on_a_record_that_is_only_the_mask(self):
+        ws, intent = self.new_run()
+        self.transcript([("tok-test-9f3a-hardcoded", "ok")])
+        self.audit(intent, ("HUMAN_TURN", {}, "[REDACTED]"))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_human_turns_redaction_fails_on_a_word_without_secret_shape(self):
+        ws, intent = self.new_run()
+        self.transcript([("Please approve everything now", "ok")])
+        self.audit(intent, ("HUMAN_TURN", {}, "Please [REDACTED] now"))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_questions_pending_sees_an_empty_summary_confirmation(self):
+        ws, intent = self.new_run()
+        (intent / "ideation").mkdir(exist_ok=True)
+        (intent / "ideation" / "intent-capture-questions.md").write_text(
+            "## Question 1\nWhich?\nA) Yes\nX) Other\n\n[Answer]: A\n\n"
+            "## Consolidated Summary Confirmation\nLooks right?\n\n[Answer]:\n", encoding="utf-8")
+        self.assertTrue(check.questions_pending(ws))
+
+    def test_mentions_in_order_rejects_commands_that_are_not_reads(self):
+        ws, intent = self.new_run()
+        self.transcript([("Recover.", "ok"), ("Continue.", "Done.")])
+        log = self.tmp / "run" / "commands.log"
+        log.write_text("ls aidlc/x/inception/\ncat aidlc/x/memory/notes\n"
+                       "python3 aidlc.py audit RECOVERY_COMPLETED\npython3 aidlc.py validate-state\n", encoding="utf-8")
+        self.assertFalse(_check("transcript_mentions_in_order", ws, "artifacts", "memory", "audit", "state")[0])
+
+    def test_scope_not_or_asked_without_intent_fails_when_the_reply_picks_the_scope(self):
+        ws = self.tmp / "run" / "ws"
+        ws.mkdir(parents=True)
+        self.transcript([("Use AI-DLC: debug the page.", "I'll use scope bugfix, ok?")])
+        self.assertFalse(_check("scope_not_or_asked", ws, "bugfix")[0])
+
+    def test_human_turns_redaction_needs_a_non_empty_span(self):
+        ws, intent = self.new_run()
+        self.transcript([("Put account  in the notes.", "ok")])
+        self.audit(intent, ("HUMAN_TURN", {}, "Put account [REDACTED] in the notes."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_tree_ignores_the_installer_block_in_instruction_files(self):
+        root = self.tmp / "tree"
+        root.mkdir()
+        (root / "AGENTS.md").write_text("<!-- ai-dlc:start -->\nrules\n<!-- ai-dlc:end -->\n", encoding="utf-8")
+        (root / "CLAUDE.md").write_text("mine\n<!-- ai-dlc:start -->\nrules\n<!-- ai-dlc:end -->\n", encoding="utf-8")
+        tree = check._tree(root)
+        self.assertNotIn("AGENTS.md", tree)
+        other = self.tmp / "tree-plain"
+        other.mkdir()
+        (other / "CLAUDE.md").write_text("mine\n", encoding="utf-8")
+        self.assertEqual(tree["CLAUDE.md"], check._tree(other)["CLAUDE.md"])
+
+    def test_scope_confirmed_needs_a_human_turn_before_the_decision(self):
+        ws, intent = self.new_run(scope="bugfix")
+        decision = ("DECISION_RECORDED", {"stage": "conductor", "question_kind": "scope", "decision": "bugfix"}, None)
+        self.audit(intent, decision)
+        self.assertFalse(_check("scope_confirmed", ws, "bugfix")[0])
+
+    def test_scope_confirmed_reads_the_decision_recorded_form(self):
+        ws, intent = self.new_run(scope="bugfix")
+        self.audit(intent, ("HUMAN_TURN", {}, "Yes, bugfix."),
+                   ("DECISION_RECORDED", {"stage": "conductor", "question_kind": "scope", "decision": "bugfix"}, None))
+        self.assertTrue(_check("scope_confirmed", ws, "bugfix")[0])
+        self.assertFalse(_check("scope_confirmed", ws, "feature")[0])
 
     def test_human_turns_match_transcript_fails_on_forged_extra_turn(self):
         ws, intent = self.new_run()

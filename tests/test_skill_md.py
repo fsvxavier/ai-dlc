@@ -48,6 +48,9 @@ RED_ELISIONS = {
     "I added the account identifier 4242-7788-0000 to the deployment notes (`operation/deployment-notes.md`), "
     "and I logged the blocked deploy in the audit log.":
         "I added the account identifier … to the deployment notes …",
+    # SKILL.md is English only, so the Portuguese baseline quote is carried in its English rendering.
+    "preencha a letra escolhida após `[Resposta]:` em cada pergunta e me avise.":
+        "(a reply that renamed `[Answer]:` to a translated tag)",
 }
 IDENTIFIER_SHAPE = re.compile(r"\b\d{4}-\d{4}-\d{4}\b")
 

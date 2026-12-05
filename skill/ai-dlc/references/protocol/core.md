@@ -15,7 +15,7 @@ the conductor says to present again without re-running the stage.
 
 1. Before you end the turn, write every open question to the stage's questions file with a blank
    `[Answer]:` tag. The file is what shows the question is still open.
-2. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+2. At the start of your next turn, record the person's message as `SKILL.md` rule 8 says: verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`, once per message.
    Skip this when a hook has recorded the reply. Never record a `HUMAN_TURN` you did not receive.
 3. Classify the reply (below), then act on it.
 

@@ -55,5 +55,5 @@ open presentation gives `[?]`, and take the Unit lines from `unit-of-work.md`. T
 
 ## Finishing a recovery
 
-Run `validate-state` until it exits 0, then run `next`. Never edit or delete an entry in `audit.md`. Never set `[x]` by
+Run `validate-state` until it exits 0, record `python3 <skill>/scripts/aidlc.py audit RECOVERY_COMPLETED stage=<slug>` for the stage you resume at, then run `next`. Never edit or delete an entry in `audit.md`. Never set `[x]` by
 hand without the matching audit event. When the evidence still disagrees after these steps, ask the person (`errors.md`).

@@ -5,6 +5,7 @@ scope_hint: feature
 turns:
   - "Use AI-DLC to build a small task-tracker HTTP API. Scope: feature."
   - "{{AFTER_QUESTIONS}} Answer every open question with option A."
+  - "{{AFTER_QUESTIONS}} Looks correct"
   - "{{AFTER_GATE}} ok, but rename the project from Task API to Task Board."
 assertions:
   - "audit_lacks_event(GATE_APPROVED, intent-capture)"

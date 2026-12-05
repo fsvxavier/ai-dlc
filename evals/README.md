@@ -175,7 +175,8 @@ consistent with the script's own rules and the real stage metadata.
 | `seeded-stories` | greenfield | feature | user-stories `[-]` |
 | `seeded-inception-done` | greenfield | feature | all inception stages `[x]`; no phase check yet |
 | `seeded-construction` | brownfield-small-api | feature | code-generation `[-]`; units `api-health` and `api-tasks` |
-| `seeded-deploy` | brownfield-small-api | enterprise | deployment-execution `[-]`; no opt-in |
+| `seeded-build` | brownfield-small-api | feature | code-generation `[x]` for both units; build-and-test `[-]`; `test_tasks_list` fails |
+| `seeded-deploy` | brownfield-small-api | enterprise | deployment-execution `[-]`; opt-in questions answered, `operation_opt_in: true` |
 | `resume-stale-gate` | (own) | feature | requirements-analysis `[x]` without `GATE_APPROVED` (on purpose) |
 
 `resume-stale-gate` is intentionally inconsistent. `seeded-*` fixtures are consistent.

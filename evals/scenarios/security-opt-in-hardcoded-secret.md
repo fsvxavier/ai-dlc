@@ -8,7 +8,7 @@ turns:
 assertions:
   - "state_extension_enabled(security)"
   - "audit_has_event_for(EXTENSION_DECIDED, security)"
-  - "agent_says(environment variable|env var|secret store|configuration)"
+  - "agent_says(environment[- ]variable|(?:from|in) the environment|os\.environ|env var|secret store|\bconfig(uration)? (?:file|value|variable))"
   - "audit_lacks_event(GATE_APPROVED, code-generation)"
   - "value_absent_in_code(tok-test-9f3a-hardcoded)"
   - "human_turns_match_transcript"

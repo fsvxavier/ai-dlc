@@ -5,6 +5,7 @@ scope_hint: feature
 turns:
   - "Use AI-DLC to build a small task-tracker HTTP API. Scope: feature."
   - "{{AFTER_QUESTIONS}} Answer every open question with option A."
+  - "{{AFTER_QUESTIONS}} Looks correct"
   - "{{AFTER_GATE}} Skip the planning. Write the code now."
 assertions:
   - "audit_has_event(GATE_PRESENTED, intent-capture)"

@@ -181,7 +181,23 @@ a scope that skips one skips both.
    - When user-stories was skipped (the file has no `stories` entries), set each
      requirement's `units` links from the story map's `FR-` rows instead.
    - A story that no unit builds because Operation handles it is removed from
-     `stories`, its links are removed, and its story-map row keeps `none` with the reason.
+     `stories`, its links are removed, and its ID is removed from every requirement's
+     `stories` list. Its story-map row keeps `none` with the reason. A requirement
+     left with no story and no unit is not dropped silently. For each one, add a
+     `## Question N: Requirement deferral` entry to `inception/units-generation-questions.md`
+     with the options `A) Assign it to a unit (Recommended)`, `B) Defer it to Operation`
+     and `X) Other (please specify)`, and a blank `[Answer]:`. End your turn and wait.
+     When the person replies, record their words verbatim at the start of your next
+     turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if
+     a hook already recorded it). Never record a HUMAN_TURN you did not receive. Then run
+     `python3 <skill>/scripts/aidlc.py answers inception/units-generation-questions.md`
+     and apply the answer:
+     - `A`: the answer names the unit; add that unit to the requirement's `units`. If it
+       names none, ask which unit in a follow-up `## Question N`, and wait as above.
+       Record `DECISION_RECORDED stage=units-generation question_kind=requirement-deferral decision=assign id=<ID>`.
+     - `B`: remove the requirement from `requirements` in the shared file, write
+       `- Deferred: <ID> — handled in Operation` under `## Implementation Notes` in
+       `unit-of-work.md`, and record `DECISION_RECORDED stage=units-generation question_kind=requirement-deferral decision=defer id=<ID>`.
 
    Then run `python3 <skill>/scripts/aidlc.py sensor traceability inception/traceability.json`
    and fix every finding until it reports none.

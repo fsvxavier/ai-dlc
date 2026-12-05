@@ -169,8 +169,11 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
    `inception/verification/phase-check-inception.md` with a `Verdict: PASS` or
    `Verdict: FAIL` line at the top, and a table with one row per finding. On FAIL,
    stop: do not open the gate. Name the owning stage for each finding: `ORPHAN:US-`
-   and `GAP:FR-` or `GAP:NFR-` are for user-stories; `GAP:US-`, `ORPHAN:UNIT-` and
-   unit links are for units-generation.
+   and `GAP:FR-` or `GAP:NFR-` are for user-stories when the shared file has `stories`
+   entries; `GAP:US-`, `ORPHAN:UNIT-` and unit links are for units-generation. When the
+   shared file has no `stories` entries (user-stories skipped), every `GAP` is for
+   units-generation: this stage runs after it, so a requirement with no unit is a
+   units-generation defect, not a user-stories one.
 8. Sensors: run the sensors under `## Sensors` and fix every finding.
 9. Reviewer: none declared for this stage.
 10. Learnings: follow `references/protocol/learnings.md` before the gate.

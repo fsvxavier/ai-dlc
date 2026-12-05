@@ -148,8 +148,11 @@ change only modifies existing components: set `[S]` with
    component realises its IDs through the `## Rationale` table, which cites them.
    Fix every `ORPHAN` finding. `GAP:US-` findings for stories without a unit are
    expected until units-generation; say so in the completion message. Any `GAP:FR-`
-   or `GAP:NFR-` finding means a requirement is uncovered: name it in the completion
-   message for user-stories to resolve, and do not patch the shared file here.
+   or `GAP:NFR-` finding means a requirement is uncovered. When the shared file has
+   `stories` entries, name it in the completion message for user-stories to resolve.
+   When it has no `stories` entries (user-stories skipped or not yet run), these gaps
+   are expected until units-generation fills the requirement-to-unit links; say so in
+   the completion message. In both cases, do not patch the shared file here.
 8. Sensors: run the sensors under `## Sensors` and fix every finding that this stage owns.
 9. Reviewer: follow `references/protocol/reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_REQUESTED stage=domain-design`
@@ -191,7 +194,7 @@ in the catalogue, `ADR-` numbers, the `yaml` keys, the coverage statuses and the
 - `python3 <skill>/scripts/aidlc.py sensor traceability inception/traceability.json`:
   read-only here. Zero `ORPHAN` findings are required. `GAP:US-` findings are
   expected until units-generation; `GAP:FR-` and `GAP:NFR-` findings are reported
-  as described in Step 7.
+  as described in Step 7 (expected until units-generation when user-stories was skipped).
 - Catalogue: the well-formedness rules above, checked by reading the `yaml` block.
 
 ## Learn
@@ -206,7 +209,7 @@ Domain design is ready for review.
 
 - Components: inception/domain-design/components.md (<count> components)
 - Decisions: inception/domain-design/decisions.md
-- Traceability: inception/traceability.json, read-only check: <findings, or none>; GAP:US- expected until units-generation
+- Traceability: inception/traceability.json, read-only check: <findings, or none>; GAP:US- expected until units-generation; GAP:FR- and GAP:NFR- expected until units-generation when user-stories was skipped
 - Key boundary decisions: <one line each>
 - Reviewer verdict: <READY or NOT-READY, with the reason>
 

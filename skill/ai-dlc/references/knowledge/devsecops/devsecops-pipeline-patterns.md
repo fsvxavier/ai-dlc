@@ -16,7 +16,7 @@ Put security into every stage of the delivery pipeline. Find problems early, and
 
 **Dependency scanning**: checks third-party and transitive libraries for known vulnerabilities. Run on every build. Fail the build on critical vulnerabilities with a known exploit. Produce a software bill of materials for supply-chain traceability. Update dependencies at least monthly, with automation where possible.
 
-**Infrastructure-as-code scanning**: checks definitions for misconfiguration before deployment: overly broad access policies, unencrypted storage, open network ports. Run it before any synthesis or deployment step. Fail on high findings. Write exceptions in code, with a justification comment, not out of band. Where the tooling allows, enforce the rules at synthesis time.
+**Infrastructure-as-code scanning**: checks definitions for misconfiguration before deployment: overly broad access policies, unencrypted storage, open network ports. Run it before any template generation or deployment step. Fail on high findings. Write exceptions in code, with a justification comment, not out of band. Where the tooling allows, enforce the rules at definition-validation time.
 
 **Secret detection**: stops credentials entering source control.
 - A pre-commit hook on each developer machine.

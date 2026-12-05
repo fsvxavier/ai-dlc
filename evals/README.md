@@ -165,12 +165,8 @@ Seeded intents. Every predecessor stage is `[x]` with a `GATE_PRESENTED` → `HU
 `GATE_APPROVED` trail (no gate for initialization stages), and each gated stage has an artifact.
 Unit-level gates carry `unit=`. The seeds were written once by a generator outside the repository
 (a one-off script, not kept). They are plain files now. `test_seeded_fixtures_pass_validate_state`
-runs `aidlc.py validate-state` on each seed, using stage stubs in a temp folder, so the seeds stay
-consistent with the script's own rules.
-
-TODO (Task 12): `test_seeded_fixtures_pass_validate_state` still uses stage stubs, because
-`references/stages/` does not exist yet. Re-run it against the real skill (`skill/ai-dlc`) once
-`references/stages/` lands, and fix any seed that the real stage metadata rejects.
+runs `aidlc.py validate-state` on each seed against the real skill (`skill/ai-dlc`), so the seeds stay
+consistent with the script's own rules and the real stage metadata.
 
 | Fixture | Base | Scope | Seeded at |
 |---|---|---|---|

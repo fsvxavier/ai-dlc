@@ -1,0 +1,30 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "aidlc-human-turn",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "python3 -c \"import os,runpy,sys\nc=[os.path.join(os.environ[k],'skills','ai-dlc','scripts','hook_human_turn.py') for k in ('CLAUDE_PLUGIN_ROOT','PLUGIN_ROOT','CURSOR_PLUGIN_ROOT','COPILOT_PLUGIN_ROOT') if os.environ.get(k)]\nc.append(os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or '.','{{SKILL_DIR}}','scripts','hook_human_turn.py'))\np=next((x for x in c if os.path.isfile(x)),'')\nsys.argv=[p]\ntry:\n    if p:\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept SystemExit as e:\n    sys.exit(2 if e.code==2 else 0)\nexcept BaseException:\n    pass\""
+      }
+    },
+    {
+      "name": "aidlc-pre-tool",
+      "trigger": "PreToolUse",
+      "matcher": "*",
+      "action": {
+        "type": "command",
+        "command": "python3 -c \"import os,runpy,sys\nc=[os.path.join(os.environ[k],'skills','ai-dlc','scripts','hook_guard.py') for k in ('CLAUDE_PLUGIN_ROOT','PLUGIN_ROOT','CURSOR_PLUGIN_ROOT','COPILOT_PLUGIN_ROOT') if os.environ.get(k)]\nc.append(os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or '.','{{SKILL_DIR}}','scripts','hook_guard.py'))\np=next((x for x in c if os.path.isfile(x)),'')\nsys.argv=[p,'pre-tool','--host','kiro']\ntry:\n    if p:\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept SystemExit as e:\n    sys.exit(2 if e.code==2 else 0)\nexcept BaseException:\n    pass\""
+      }
+    },
+    {
+      "name": "aidlc-stop-check",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "python3 -c \"import os,runpy,sys\nc=[os.path.join(os.environ[k],'skills','ai-dlc','scripts','hook_guard.py') for k in ('CLAUDE_PLUGIN_ROOT','PLUGIN_ROOT','CURSOR_PLUGIN_ROOT','COPILOT_PLUGIN_ROOT') if os.environ.get(k)]\nc.append(os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or '.','{{SKILL_DIR}}','scripts','hook_guard.py'))\np=next((x for x in c if os.path.isfile(x)),'')\nsys.argv=[p,'stop']\ntry:\n    if p:\n        sys.path.insert(0,os.path.dirname(p))\n        runpy.run_path(p,run_name='__main__')\nexcept SystemExit as e:\n    sys.exit(2 if e.code==2 else 0)\nexcept BaseException:\n    pass\""
+      }
+    }
+  ]
+}

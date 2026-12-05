@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ai-dlc",
+  "version": "0.2.0",
+  "description": "AI-Driven Development Life Cycle: a gated, auditable process from intent to operation, sized to the task (lean fix to full system), with human approval at every gate.",
+  "author": {
+    "name": "fsvxavier"
+  },
+  "keywords": [
+    "ai-dlc",
+    "aidlc",
+    "workflow",
+    "requirements",
+    "design",
+    "approval-gates",
+    "audit"
+  ],
+  "homepage": "https://github.com/fsvxavier/ai-dlc",
+  "repository": "https://github.com/fsvxavier/ai-dlc",
+  "license": "Apache-2.0"
+}

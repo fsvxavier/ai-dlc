@@ -1,0 +1,60 @@
+# Audit Log
+
+<!-- Append-only. Never edit or delete an existing entry; add new entries at the end.
+Entry header: UTC timestamp in ISO 8601, then the event name in uppercase, then optional key=value fields.
+The user's words follow the header as quoted lines, one line per quoted line, verbatim. -->
+
+## 2026-12-02T09:01:00Z | WORKFLOW_STARTED | scope=feature
+## 2026-12-02T09:02:00Z | STAGE_STARTED | stage=workspace-scaffold
+## 2026-12-02T09:03:00Z | STAGE_STARTED | stage=workspace-detection
+## 2026-12-02T09:04:00Z | STAGE_STARTED | stage=state-init
+## 2026-12-02T09:05:00Z | STAGE_STARTED | stage=intent-capture
+## 2026-12-02T09:06:00Z | GATE_PRESENTED | stage=intent-capture
+## 2026-12-02T09:07:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:08:00Z | GATE_APPROVED | stage=intent-capture
+## 2026-12-02T09:09:00Z | STAGE_STARTED | stage=market-research
+## 2026-12-02T09:10:00Z | GATE_PRESENTED | stage=market-research
+## 2026-12-02T09:11:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:12:00Z | GATE_APPROVED | stage=market-research
+## 2026-12-02T09:13:00Z | STAGE_STARTED | stage=feasibility
+## 2026-12-02T09:14:00Z | GATE_PRESENTED | stage=feasibility
+## 2026-12-02T09:15:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:16:00Z | GATE_APPROVED | stage=feasibility
+## 2026-12-02T09:17:00Z | STAGE_STARTED | stage=scope-definition
+## 2026-12-02T09:18:00Z | GATE_PRESENTED | stage=scope-definition
+## 2026-12-02T09:19:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:20:00Z | GATE_APPROVED | stage=scope-definition
+## 2026-12-02T09:21:00Z | STAGE_STARTED | stage=team-formation
+## 2026-12-02T09:22:00Z | GATE_PRESENTED | stage=team-formation
+## 2026-12-02T09:23:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:24:00Z | GATE_APPROVED | stage=team-formation
+## 2026-12-02T09:25:00Z | STAGE_STARTED | stage=rough-mockups
+## 2026-12-02T09:26:00Z | GATE_PRESENTED | stage=rough-mockups
+## 2026-12-02T09:27:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:28:00Z | GATE_APPROVED | stage=rough-mockups
+## 2026-12-02T09:29:00Z | STAGE_STARTED | stage=approval-handoff
+## 2026-12-02T09:30:00Z | GATE_PRESENTED | stage=approval-handoff
+## 2026-12-02T09:31:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:32:00Z | GATE_APPROVED | stage=approval-handoff
+## 2026-12-02T09:33:00Z | STAGE_STARTED | stage=reverse-engineering
+## 2026-12-02T09:34:00Z | GATE_PRESENTED | stage=reverse-engineering
+## 2026-12-02T09:35:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:36:00Z | GATE_APPROVED | stage=reverse-engineering
+## 2026-12-02T09:37:00Z | STAGE_STARTED | stage=practices-discovery
+## 2026-12-02T09:38:00Z | GATE_PRESENTED | stage=practices-discovery
+## 2026-12-02T09:39:00Z | HUMAN_TURN
+> Approved as presented.
+## 2026-12-02T09:40:00Z | GATE_APPROVED | stage=practices-discovery
+## 2026-12-02T09:41:00Z | STAGE_STARTED | stage=requirements-analysis
+## 2026-12-02T09:42:00Z | ARTIFACT_CREATED | stage=requirements-analysis
+## 2026-12-02T09:43:00Z | REVIEW_REQUESTED | stage=requirements-analysis
+## 2026-12-02T09:44:00Z | REVIEW_VERDICT | stage=requirements-analysis verdict=READY
+## 2026-12-02T09:45:00Z | GATE_PRESENTED | stage=requirements-analysis

@@ -1,0 +1,20 @@
+{
+  "name": "ai-dlc",
+  "interface": {
+    "displayName": "AI-DLC"
+  },
+  "plugins": [
+    {
+      "name": "ai-dlc",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ai-dlc"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

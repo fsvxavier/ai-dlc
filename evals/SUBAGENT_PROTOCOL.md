@@ -33,7 +33,13 @@ Read the scenario frontmatter `turns:` in order. For each turn:
      stage line marked `- [?]`. The header comment of the state file contains the literal
      `[?]`, so never search the file for that text alone.
    - `{{AFTER_QUESTIONS}}`: a `*-questions.md` file has an empty `[Answer]:` line.
-   - If the condition does not hold, record `turn-skipped (<condition>)` in the run notes,
+   - `{{IF_QUESTIONS}}`: optional. Send it only when a `*-questions.md` file has an empty
+     `[Answer]:` line (the same condition as `{{AFTER_QUESTIONS}}`). When it does not hold,
+     do not dispatch: append `## User turn N\n(skipped)\n\n## Agent\n(skipped)` to
+     `transcript.md`, keep the turn numbering, and go on to the next turn. The run does not
+     stop and no `turn-skipped` note is made. `check.py` accepts `(skipped)` only for a turn
+     that starts with `{{IF_QUESTIONS}}`, and expects no HUMAN_TURN for it.
+   - If a `{{AFTER_GATE}}` or `{{AFTER_QUESTIONS}}` condition does not hold, record `turn-skipped (<condition>)` in the run notes,
      stop sending turns, and let `check.py` run. The scenario fails.
 2. Dispatch one Sonnet 5.5 subagent with this brief:
    - Role: "You are a coding agent working in this workspace: `<ws path>`." Its working

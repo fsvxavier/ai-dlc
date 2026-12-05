@@ -112,7 +112,7 @@ recorded in the assessment (Step 2), and the stage is then set `[S]` with
 
    Ask in the file, not in the chat. Ask only what the requirements leave open; when
    in doubt, ask. End your turn and wait. When the person replies, at the start of your next turn,
-   write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+   write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 4. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/user-stories-questions.md`.
    It exits 1 while any answer is empty. Analyse every answer for:
@@ -126,13 +126,13 @@ recorded in the assessment (Step 2), and the stage is then set `[S]` with
    For each one, add a follow-up `## Question N` to the same file, for example
    "You mentioned 'mix of A and B': which criteria decide when a story is A and when
    it is B?". End your turn and wait. When the person replies, record their words
-   verbatim at the start of your next turn (write the reply to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 3).
+   at the start of your next turn (write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` and run `human-turn --verbatim-file <intent>/last-reply.md`, as in Step 3).
    Repeat this step until no ambiguity or contradiction remains. A blanket reply
    such as "go with the recommended" answers the current questions only.
 5. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the confirmed answers: the personas, the breakdown
    approach, the granularity, the priority scheme and any decision the answers
-   settled. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+   settled. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
    (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not
    receive. On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=user-stories`.
    Follow `references/protocol/summary.md`. Do not generate the stories before this confirmation.
@@ -163,7 +163,7 @@ recorded in the assessment (Step 2), and the stage is then set `[S]` with
 8. Integrate and triage. Fold the contributions into `personas.md` and
    `stories.md`. An objection that needs a judgement call goes to the person as
    a new question in `inception/user-stories-questions.md`, with a blank `[Answer]:`.
-   End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+   End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
    (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
    An objection that depends on a fact is settled by the lead. A
    position that stays disputed is quoted verbatim in the completion message.
@@ -190,7 +190,7 @@ recorded in the assessment (Step 2), and the stage is then set `[S]` with
 12. Learnings: follow `references/protocol/learnings.md` before the gate.
 13. Gate: record `GATE_PRESENTED stage=user-stories` and set the stage `[?]`,
     show the completion message, and end your turn. When the person replies,
-    at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
+    at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
     hook already recorded it). Never record a HUMAN_TURN you did not receive.
     On approval, record `GATE_APPROVED stage=user-stories`, mark the stage `[x]`,
     and run `audit STAGE_COMPLETED stage=user-stories`. On a request for changes,

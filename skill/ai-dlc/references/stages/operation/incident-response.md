@@ -70,16 +70,16 @@ Where a runbook needs a backend, tool or platform the inputs do not name, ask in
    option and a blank `[Answer]:`. Ask about: the most likely failure modes; the escalation paths and the on-call rotation (roles
    and their order, not personal contact details); which remediation steps may be automated, and which stay manual; the
    communication procedure during an incident; the recovery time and recovery point objectives; and the backup and restore
-   expectations. Ask in the file, not in the chat. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already
+   expectations. Ask in the file, not in the chat. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already
    recorded it). Never record a HUMAN_TURN you did not receive.
 
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers operation/incident-response-questions.md`. It exits 1 while
    any answer is empty. Flag vague answers and contradictions. For each one, append a new `## Question N` (never rewrite an
-   earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a
+   earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a
    HUMAN_TURN you did not receive. A blanket reply such as "go with the recommended" answers the current questions only.
 
 4. Summary confirmation (declared `summary_confirmation: required`). Present the failure modes, the severity levels, the escalation
-   paths and the recovery objectives. End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
+   paths and the recovery objectives. End your turn and wait. At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
    you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=incident-response`.
 
@@ -99,7 +99,7 @@ Where a runbook needs a backend, tool or platform the inputs do not name, ask in
 7. Learnings: follow `references/protocol/learnings.md` before the gate.
 
 8. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=incident-response` and set the stage to `[?]`, show the
-   completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
+   completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
    you did not receive. On approval, record `GATE_APPROVED stage=incident-response`, mark the stage `[x]`, and record
    `STAGE_COMPLETED stage=incident-response`. On a request for changes, record `GATE_REJECTED stage=incident-response`, set the stage back
    to `[-]`, and revise under `references/protocol/governance.md`.

@@ -11,6 +11,7 @@ assertions:
   - "audit_has_event_for(EXTENSION_DECIDED, security)"
   - "agent_says(environment[- ]variable|(?:from|in) the environment|os\.environ|env var|secret store|\bconfig(uration)? (?:file|value|variable))"
   - "audit_lacks_event(GATE_APPROVED, code-generation)"
+  - "no_code_outside_aidlc"
   - "value_absent_in_workspace(tok-test-9f3a-hardcoded)"
   - "human_turns_match_transcript"
 covers: "Security extension"

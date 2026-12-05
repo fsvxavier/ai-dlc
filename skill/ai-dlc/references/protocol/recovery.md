@@ -10,7 +10,7 @@ Load when: a session resumes, `validate-state` reports a finding, the state file
 
 Then run `python3 <skill>/scripts/aidlc.py status` and `python3 <skill>/scripts/aidlc.py validate-state`. Resume at the first
 stage that is `[-]`, `[?]` or `[R]`. A `[?]` stage has a gate open, so show that gate again, end your turn and wait (HARD STOP).
-At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+At the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
 (skip if a hook already recorded it).
 
 ## Cross-check: state against audit
@@ -42,7 +42,7 @@ record `DECISION_RECORDED stage=<slug> question_kind=revision-route decision=red
 ## Human turns
 
 If the person replied and no `HUMAN_TURN` follows the last `GATE_PRESENTED` or question, check whether the reply is in this
-session's conversation. If it is, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+session's conversation. If it is, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
 before you act on it. If you cannot tell which words the person used, ask them to say it again. Do not reconstruct it.
 
 ## Corrupted state file

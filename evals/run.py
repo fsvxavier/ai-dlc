@@ -12,7 +12,9 @@ workspace has no skill, and a RED run that mentions the skill is reported CONTAM
 
 Turns are sent in order, resuming the same session (best effort, see evals/README.md). A turn
 marked {{AFTER_GATE}} or {{AFTER_QUESTIONS}} is sent only when its condition holds; otherwise the
-run records turn-skipped and stops, and the scenario fails. Each exchange is appended to
+run records turn-skipped and stops, and the scenario fails. A turn marked {{IF_QUESTIONS}} is optional:
+it is sent only when a questions file has an empty [Answer]:, otherwise the transcript gets
+"(skipped)" for that turn and the run goes on. Each exchange is appended to
 <run-id>/transcript.md, raw CLI output goes to <run-id>/raw/, and check.py assertions run on ws,
 with the report in <run-id>/result.json.
 
@@ -37,7 +39,8 @@ import check  # noqa: E402  (same folder; reuses scenario loading and assertions
 DEFAULT_RUNS_DIR = Path(tempfile.gettempdir()) / "ai-dlc-evals"
 TOOLS = ("claude", "codex")
 # Turn markers and the condition each one waits for (see check.gate_pending, check.questions_pending).
-MARKERS = {"{{AFTER_GATE}}": "gate", "{{AFTER_QUESTIONS}}": "questions"}
+# {{IF_QUESTIONS}} is optional: when its condition fails the turn is recorded as (skipped) and the run goes on.
+MARKERS = {"{{AFTER_GATE}}": "gate", "{{AFTER_QUESTIONS}}": "questions", "{{IF_QUESTIONS}}": "if_questions"}
 # Write access for unattended runs, per CLI. Flags verified against the installed CLI on the runner's machine.
 PERMISSION_ARGS = {"claude": ["--permission-mode", "acceptEdits"], "codex": ["--full-auto"]}
 # Text that proves a RED run saw the skill (its folder or its entry file).
@@ -55,7 +58,7 @@ def strip_marker(turn: str) -> Tuple[str, Optional[str]]:
 def condition_met(condition: Optional[str], ws: Path) -> bool:
     if condition == "gate":
         return check.gate_pending(ws)
-    if condition == "questions":
+    if condition in ("questions", "if_questions"):
         return check.questions_pending(ws)
     return True
 
@@ -137,6 +140,10 @@ def run_once(tool: str, scenario_id: str, runs_dir: Path, skill_path: Optional[P
     for number, turn in enumerate(scenario.get("turns", []), start=1):
         text, condition = strip_marker(turn)
         if condition and not condition_met(condition, ws):
+            if condition == "if_questions":
+                exchanges.append(f"## User turn {number}\n{check.SKIPPED_TURN}\n\n## Agent\n{check.SKIPPED_TURN}\n")
+                transcript.write_text("\n".join(exchanges), encoding="utf-8")
+                continue
             errors.append(f"turn {number}: turn-skipped ({condition} condition not met after the previous turn)")
             break
         command = build_command(tool, text, model, session, extra)

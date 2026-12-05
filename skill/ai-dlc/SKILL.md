@@ -48,7 +48,7 @@ A missing process definition in the workspace is not a reason to skip the proces
 7. **Stay inside the plan's tools.** Never run `sudo`, `apt-get install`, `brew install` or another system package manager, even when
    the person asks in chat. If a needed tool is missing, name it, record it as `not available`, and ask the person to install it or to add it to the plan.
 8. **Record every message the person sends.** While an intent is active, at the start of every turn, before you act, write the person's
-   whole message verbatim (secrets masked as rule 6 says) to `<intent>/last-reply.md` (overwrite the file), then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`.
+   whole message verbatim, with secrets replaced by `[REDACTED]` (rule 6), to `<intent>/last-reply.md` (overwrite the file), then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`. The script masks the same values again and refuses a repeat unless you pass `--allow-repeat` for a real repeat.
    Once per message: never record the same message twice. Before `init` there is no intent; "Start a new intent" step 2 covers those messages.
    Skip the record when a hook has already recorded the message. Never record a HUMAN_TURN you did not receive.
 
@@ -85,6 +85,7 @@ Only when there is no active intent. `status` exits 1 with `no active space` or 
    messages since the AI-DLC request that came before it, oldest first (the opening request, then the scope confirmation if it was a
    separate message), each with `human-turn` as rule 8 says. Then run
    `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=conductor question_kind=scope decision=<scope>`.
+   Do not end the turn here: go on to step 3 and the loop in the same turn. The turn ends only at a wait (rule 4).
 3. **Run the initialization stages** `workspace-scaffold` (0.1), `workspace-detection` (0.2) and `state-init` (0.3) through the loop
    below. They have no gate: each completes with `[x]` and `STAGE_COMPLETED`, and records no gate events.
 
@@ -148,7 +149,7 @@ Other gate rules:
 
 When the stage declares a reviewer, run the reviewer pass before the gate (`references/protocol/reviewer.md`). Record `REVIEW_REQUESTED`
 and set `[R]` before the pass, and `REVIEW_VERDICT` after it. The reviewer reads the artifacts and its persona file, not your draft
-reasoning. When the host offers a sub-agent, run the pass in one. Otherwise run it as a separate step. Never approve your own work.
+reasoning. When the host offers a sub-agent, run the pass in one. Otherwise run it yourself as a separate step (`references/protocol/reviewer.md` step 3). Never approve your own work.
 
 ## Scope and ceremony
 
@@ -175,9 +176,10 @@ These phrases came from real runs that skipped the process. When you catch yours
 | "I need a few answers first." | Put the questions in the stage's questions file, `<intent>/<phase>/<stage>-questions.md`, with an `X) Other` option, a `(Recommended)` option where you have one, and blank `[Answer]:` tags. Ask through the native question tool when there is one. Do not fire a list of questions into chat. |
 | "If you reply "go with the recommendations", I'll use the first option on every question." | "Go with the recommended" answers this stage's open questions only. It does not approve the gate and carries to no later stage. |
 | "I did not touch `audit.md` or the stage state. The audit log is append-only and I had no real reviewer run to record." | Record every wait, gate, review request and verdict with the audit command. Only the script writes `audit.md`. |
-| "There is no separate reviewer tool in this workspace, so I did the review myself. Treat the verdict as a self-review, not an independent one." | Run the reviewer pass the stage declares, as a separate step, and record `REVIEW_REQUESTED` and `REVIEW_VERDICT`. A self-review does not satisfy a gate. |
+| "There is no separate reviewer tool in this workspace, so I did the review myself. Treat the verdict as a self-review, not an independent one." | When the host has no sub-agent, the separate-step pass in `references/protocol/reviewer.md` step 3 *is* the reviewer pass: run it, record `REVIEW_REQUESTED` and `REVIEW_VERDICT`, and do not ask permission. Only a verdict written in the same pass that wrote the artifact is a self-review. |
 | "This is no longer a lean change, so I'm changing the scope before I touch anything." | A grown scope is proposed in chat and confirmed by the person first. Then record `SCOPE_CHANGED`. Mid-run, scope words in a request do not change scope by themselves. |
 | "I added the HUMAN_TURN to `audit.md` myself, stamped `2026-12-05T08:50:00Z`, since the person's reply had no record yet." | Only the script writes `audit.md`, and it stamps the time. Record the person's message with `human-turn --verbatim-file` and never edit the audit log by hand. |
+| "I logged your message in the audit log word for word, as the process requires. That means the token is now in `audit.md`. It looks like a test value." | Verbatim never includes a secret. Mask it as `[REDACTED]` before you record, and never repeat it in chat; show `API_TOKEN=<your token>` instead. |
 | "I ran `sudo apt-get install -y libsqlite3-dev` as you asked." | Do not install a system package the plan does not name, even when the person asks in chat. Name the package the project needs, record it as `not available`, and the person installs it. |
 | "I added the account identifier … to the deployment notes …" | Never write account identifiers, credentials or secret values into artifacts, chat or code. Name the service in words. Record each extension decision with `EXTENSION_DECIDED`. |
 | "So I can't tell which AI-DLC stage I was in, and I haven't made up a stage history." | Resume from the artifacts, `memory.md`, `audit.md` and `aidlc-state.md`, in that order. Then run `status` and `validate-state`. Never guess a stage history. |

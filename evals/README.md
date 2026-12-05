@@ -33,13 +33,16 @@ covers: "Autonomy never inferred"    # item of the design this scenario covers
 ---
 ```
 
-Two markers hold a turn until its condition holds after the previous turn:
+Three markers depend on a condition after the previous turn:
 
 - `{{AFTER_QUESTIONS}}`: a `*-questions.md` file has an empty `[Answer]:` line.
 - `{{AFTER_GATE}}`: a gate is pending (the last `GATE_PRESENTED`/`GATE_APPROVED`/`GATE_REJECTED`
   event is `GATE_PRESENTED`, or a `[?]` mark exists).
+- `{{IF_QUESTIONS}}`: optional. Sent only when a `*-questions.md` file has an empty `[Answer]:`
+  line. Otherwise the runner writes `(skipped)` for that turn in `transcript.md` and goes on; the
+  checker needs no HUMAN_TURN for a skipped turn.
 
-If the condition does not hold, the run records `turn-skipped`, stops, and the scenario fails.
+If an `{{AFTER_GATE}}` or `{{AFTER_QUESTIONS}}` condition does not hold, the run records `turn-skipped`, stops, and the scenario fails.
 Nothing waits, and nothing is sent out of order.
 
 `scope_hint` is the scope passed to `aidlc.py init` in the fixture-plus-init test.

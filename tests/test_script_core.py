@@ -250,5 +250,124 @@ class TestCli(TempRootMixin, unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class TestHumanTurnRecording(TempRootMixin, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        aidlc.init_intent(self.root, "Login API", "feature", today=TODAY)
+        self.intent = aidlc.resolve_intent(self.root)
+        self.audit = self.intent / "audit.md"
+
+    def entries(self):
+        return aidlc.read_audit(self.audit)
+
+    def test_stdin_verbatim_is_masked_before_it_is_stored(self):
+        result = self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                              stdin="Use password=hunter2 now".encode("utf-8"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"masked as [REDACTED]", result.stderr)
+        self.assertEqual(self.entries()[-1].verbatim, "Use password=[REDACTED] now")
+        self.assertNotIn(b"hunter2", self.audit.read_bytes())
+
+    def test_verbatim_file_is_masked_and_rewritten_masked(self):
+        reply = self.intent / "last-reply.md"
+        reply.write_bytes("API_TOKEN = 'tok-test-9f3a-hardcoded'".encode("utf-8"))
+        result = self.run_cli("human-turn", "--verbatim-file", str(reply), "--root", str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(reply.read_text(encoding="utf-8"), "API_TOKEN = '[REDACTED]'")
+        self.assertNotIn(b"tok-test-9f3a", self.audit.read_bytes())
+
+    def test_clean_verbatim_file_is_left_alone(self):
+        reply = self.intent / "last-reply.md"
+        reply.write_bytes(b"Approve and continue")
+        result = self.run_cli("human-turn", "--verbatim-file", str(reply), "--root", str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(reply.read_bytes(), b"Approve and continue")
+        self.assertNotIn(b"masked as", result.stderr)
+
+    def test_audit_with_human_turn_event_is_masked_too(self):
+        source = self.root / "words.txt"
+        source.write_bytes(b"password=hunter2")
+        result = self.run_cli("audit", "HUMAN_TURN", "--verbatim-file", str(source), "--root", str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.entries()[-1].verbatim, "password=[REDACTED]")
+
+    def test_same_words_twice_in_a_row_is_refused(self):
+        self.assertEqual(self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"yes").returncode, 0)
+        before = self.audit.read_bytes()
+        result = self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root), stdin=b"yes")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"already recorded as the last HUMAN_TURN", result.stderr)
+        self.assertIn(b"--allow-repeat", result.stderr)
+        self.assertEqual(self.audit.read_bytes(), before)
+
+    def test_allow_repeat_records_the_same_words_again(self):
+        self.assertEqual(self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"continue").returncode, 0)
+        result = self.run_cli("human-turn", "--verbatim-stdin", "--allow-repeat", "--root", str(self.root),
+                              stdin=b"continue")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([(e.event, e.verbatim) for e in self.entries()],
+                         [("HUMAN_TURN", "continue"), ("HUMAN_TURN", "continue")])
+
+    def test_audit_allow_repeat_applies_to_human_turn(self):
+        self.assertEqual(self.run_cli("audit", "HUMAN_TURN", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"yes").returncode, 0)
+        result = self.run_cli("audit", "HUMAN_TURN", "--verbatim-stdin", "--allow-repeat", "--root", str(self.root),
+                              stdin=b"yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.entries()), 2)
+
+    def test_repeat_differing_only_in_trailing_spaces_is_refused(self):
+        self.assertEqual(self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"line one\nline two").returncode, 0)
+        result = self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                              stdin=b"line one   \nline two  \n")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_verbatim_file_with_another_name_is_masked_in_the_record_but_not_rewritten(self):
+        source = self.root / "words.txt"
+        source.write_bytes(b"password=hunter2")
+        result = self.run_cli("human-turn", "--verbatim-file", str(source), "--root", str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(source.read_bytes(), b"password=hunter2")
+        self.assertEqual(self.entries()[-1].verbatim, "password=[REDACTED]")
+        self.assertNotIn(b"rewritten masked", result.stderr)
+
+    def test_refusal_compares_the_masked_words(self):
+        # Different secrets mask to the same record, so the second one would store the same text twice.
+        self.assertEqual(self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"password=hunter2").returncode, 0)
+        result = self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                              stdin=b"password=other99")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(b"other99", self.audit.read_bytes())
+
+    def test_same_words_after_an_event_are_recorded(self):
+        self.assertEqual(self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"yes").returncode, 0)
+        self.assertEqual(self.run_cli("audit", "GATE_PRESENTED", "stage=requirements-analysis",
+                                      "--root", str(self.root)).returncode, 0)
+        result = self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root), stdin=b"yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([e.event for e in self.entries()][-3:], ["HUMAN_TURN", "GATE_PRESENTED", "HUMAN_TURN"])
+
+    def test_same_words_as_an_older_turn_are_recorded(self):
+        self.assertEqual(self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"yes").returncode, 0)
+        self.assertEqual(self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root),
+                                      stdin=b"no").returncode, 0)
+        result = self.run_cli("human-turn", "--verbatim-stdin", "--root", str(self.root), stdin=b"yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_human_turn_help_says_secrets_are_masked(self):
+        result = self.run_cli("human-turn", "-h")
+        self.assertEqual(result.returncode, 0)
+        text = result.stdout.decode("utf-8")
+        self.assertIn("masked", text)
+        self.assertIn("[REDACTED]", text)
+
+
 if __name__ == "__main__":
     unittest.main()

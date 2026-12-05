@@ -296,6 +296,39 @@ class SkillMdTests(unittest.TestCase):
     def test_no_account_identifier_in_skill_md(self):
         self.assertNotRegex(self.text, IDENTIFIER_SHAPE)
 
+    def test_stays_concise(self):
+        self.assertLessEqual(len(self.lines), 265)
+
+    def test_verbatim_records_name_the_mask(self):
+        self.assertIn("with secrets replaced by `[REDACTED]`", self.text)
+        self.assertIn("The script masks the same values again and refuses a repeat unless you pass `--allow-repeat`", self.text)
+
+    def test_secret_in_audit_log_has_a_red_flag_row(self):
+        row = next(line for line in self.lines if "logged your message in the audit log word for word" in line)
+        self.assertIn("`[REDACTED]`", row)
+        self.assertIn("never repeat it in chat", row)
+
+    def test_self_review_counter_rule_matches_the_reviewer_protocol(self):
+        self.assertNotIn("A self-review does not satisfy a gate", self.text)
+        self.assertIn("separate-step pass in `references/protocol/reviewer.md` step 3 *is* the reviewer pass", self.text)
+        protocol = (SKILL_DIR / "references" / "protocol" / "reviewer.md").read_text(encoding="utf-8")
+        self.assertIn("Otherwise run it yourself as a separate step", protocol)
+
+    def test_debug_word_hardening_keeps_the_turn_open_after_init(self):
+        self.assertIn("Do not end the turn here: go on to step 3", self.text)
+
+
+class RecordingWordingTests(unittest.TestCase):
+    """Every reference that tells the agent to record the person's reply states the mask."""
+
+    def test_recording_sites_name_the_mask(self):
+        missing = []
+        for path in sorted(REFERENCES.rglob("*.md")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                if "last-reply.md" in line and re.search(r"\bwrite\b", line) and "[REDACTED]" not in line:
+                    missing.append(f"{path.relative_to(SKILL_DIR)}:{number}")
+        self.assertEqual(missing, [], "recording sites without the mask wording")
+
 
 def run_help(argv):
     """Run aidlc.py's parser with argv and return (exit code, stdout+stderr). Uses only the public parser."""

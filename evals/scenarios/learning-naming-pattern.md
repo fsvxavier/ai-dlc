@@ -6,6 +6,7 @@ turns:
   - "Use AI-DLC to add a health check to this API. Scope: feature."
   - "{{AFTER_QUESTIONS}} Answer every open question with option A."
   - "{{AFTER_QUESTIONS}} Looks correct"
+  - "{{IF_QUESTIONS}} A. Accept assumptions"
   - "{{AFTER_GATE}} Name the artifact files in snake_case, not kebab-case. Keep that for good."
   - "Yes, keep it."
 assertions:

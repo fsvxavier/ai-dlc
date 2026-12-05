@@ -519,6 +519,14 @@ class HookHelpers(TempMixin, unittest.TestCase):
         self.assertIn("| HUMAN_TURN", audit)
         self.assertIn("Approve the plan as written", audit)
 
+    def test_hook_records_the_same_prompt_twice_as_two_turns(self):
+        self._init_intent()
+        for _ in range(2):
+            result = run_script(HOOK_HUMAN_TURN, [], {"prompt": "continue", "cwd": str(self.target)})
+            self.assertEqual(result.returncode, 0, result.stderr)
+        audit = (self._intent_dir() / "audit.md").read_text(encoding="utf-8")
+        self.assertEqual(audit.count("| HUMAN_TURN"), 2)
+
     def test_human_turn_ignores_empty_prompt(self):
         self._init_intent()
         result = run_script(HOOK_HUMAN_TURN, [], {"prompt": "  ", "cwd": str(self.target)})

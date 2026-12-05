@@ -143,7 +143,7 @@ removed. The lean scope and the express scope run it too.
    - c. Halt and ask. Write `construction/build-and-test-questions.md` with `## Question 1: Failure response`. A later failure question appends a new `## Question N`; never rewrite an earlier one. List each candidate
      fix with its estimated impact as an option, `Reopen code generation for <unit or units>` (the Units the fix names),
      `Accept the failure and record it`, and `X) Other (please specify)`, with a `(Recommended)` marker on one option and a blank
-     `[Answer]:`. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
+     `[Answer]:`. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
      you did not receive. Then run `python3 <skill>/scripts/aidlc.py answers construction/build-and-test-questions.md` and record
      `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=build-and-test question_kind=failure-response decision=<reopen|accept|other>`.
      On `reopen`, append an entry to `## Loop-Back Log` in `test-results.md`, with the diagnosis, the root-cause stage, the planned fix and its
@@ -163,7 +163,7 @@ removed. The lean scope and the express scope run it too.
 11. Learnings: follow `references/protocol/learnings.md` before the gate.
 
 12. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=build-and-test` and set the stage to `[?]`, show the
-    completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
+    completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN
     you did not receive. On approval, record `GATE_APPROVED stage=build-and-test`, mark the stage `[x]`, and record
     `STAGE_COMPLETED stage=build-and-test`. On a request for changes, record `GATE_REJECTED stage=build-and-test`, set the stage back to
     `[-]`, and revise under `references/protocol/governance.md`.

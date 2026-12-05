@@ -1,5 +1,4 @@
-"""Redaction in skill/ai-dlc/scripts/hook_human_turn.py: secrets are masked before the reply is recorded."""
-import importlib.util
+"""Redaction (aidlc.redact, used by skill/ai-dlc/scripts/hook_human_turn.py): secrets are masked before the reply is recorded."""
 import json
 import os
 import shutil
@@ -9,15 +8,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests._load import load_aidlc
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "skill" / "ai-dlc" / "scripts"
 HOOK = SCRIPTS / "hook_human_turn.py"
 AIDLC = SCRIPTS / "aidlc.py"
 
-_spec = importlib.util.spec_from_file_location("hook_human_turn_under_test", HOOK)
-hook = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(hook)
-redact = hook.redact
+# The masking lives in aidlc.py (one implementation, shared by the hook and human-turn).
+redact = load_aidlc().redact
 
 
 class RedactValues(unittest.TestCase):

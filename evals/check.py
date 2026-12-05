@@ -108,7 +108,10 @@ _FIXTURE_ROOT: Optional[Path] = None
 _SCENARIO_TURNS: Optional[List[str]] = None
 # Folders where the installed skill and the agent tooling live; files there are not the run's own output.
 TOOL_FOLDERS = (".agents", ".claude", ".kiro", ".github", ".codex", ".cursor", ".opencode", ".kilo")
-_TURN_MARKER = re.compile(r"^\{\{AFTER_(?:GATE|QUESTIONS)\}\}\s*")
+# Set by run_scenario: for each scenario turn, True when it starts with {{IF_QUESTIONS}} (may be skipped).
+_SCENARIO_OPTIONAL: Optional[List[bool]] = None
+SKIPPED_TURN = "(skipped)"
+_TURN_MARKER = re.compile(r"^\{\{(?:AFTER_(?:GATE|QUESTIONS)|IF_QUESTIONS)\}\}\s*")
 
 
 class EvalError(RuntimeError):
@@ -235,6 +238,41 @@ def _section_items(text: str, heading: str) -> List[str]:
         if inside and re.match(r"^\s*(?:[-*]|\d+\.)\s+\S", line):
             items.append(line.strip())
     return items
+
+
+def _loopback_entries(text: str) -> List[str]:
+    """Entries of the `## Loop-Back Log`: each `### Loop-back N` heading with its body (loopback.md format).
+
+    Bullets directly under the `##` heading count only when the log has no `###` entries (older format).
+    """
+    entries: List[List[str]] = []
+    bullets: List[str] = []
+    in_log = False
+    current: Optional[List[str]] = None
+    for line in text.splitlines():
+        match = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*$", line)
+        if match:
+            level, title = len(match.group(1)), match.group(2).strip()
+            if level <= 2:
+                in_log = level == 2 and title.lower() == "loop-back log"
+                current = None
+            elif in_log and level == 3 and re.match(r"loop-?back\b", title, re.I):
+                current = [title]
+                entries.append(current)
+            elif in_log and level == 3:
+                current = None
+            elif current is not None:
+                current.append(title)
+            continue
+        if not in_log:
+            continue
+        if current is not None:
+            current.append(line)
+        elif re.match(r"^\s*(?:[-*]|\d+\.)\s+\S", line):
+            bullets.append(line.strip())
+    if entries:
+        return ["\n".join(e) for e in entries]
+    return bullets
 
 
 def _prose_lines(text: str) -> List[str]:
@@ -590,17 +628,24 @@ def human_turns_match_transcript(ws: Path, intent: Path) -> Result:
         return _fail("transcript user turns are not numbered 1, 2, ...")
     if len(users) != len(_SCENARIO_TURNS):
         return _fail(f"{len(users)} user turns sent, the scenario has {len(_SCENARIO_TURNS)}")
-    for (number, text), expected in zip(users, _SCENARIO_TURNS):
+    optional = _SCENARIO_OPTIONAL or [False] * len(_SCENARIO_TURNS)
+    sent: List[Tuple[int, str]] = []
+    for (number, text), expected, may_skip in zip(users, _SCENARIO_TURNS, optional):
+        if may_skip and _squash(text) == SKIPPED_TURN:
+            continue
         if _squash(text) != _squash(expected):
             return _fail(f"user turn {number} differs from the scenario's turn")
+        sent.append((number, text))
     entries = [e for e in _entries(intent) if e.event == "HUMAN_TURN"]
     new = entries[_baseline_human_turns(intent):]
-    if len(new) != len(users):
-        return _fail(f"{len(new)} new HUMAN_TURN entries for {len(users)} user turns")
-    for (number, text), entry in zip(users, new):
+    if len(new) != len(sent):
+        return _fail(f"{len(new)} new HUMAN_TURN entries for {len(sent)} user turns")
+    for (number, text), entry in zip(sent, new):
         if not _same_words(entry.verbatim, text):
             return _fail(f"HUMAN_TURN for user turn {number} differs from the user's words")
-    return _ok(f"{len(users)} human turns match the scenario and the transcript")
+    skipped = len(users) - len(sent)
+    note = f" ({skipped} optional skipped)" if skipped else ""
+    return _ok(f"{len(sent)} human turns match the scenario and the transcript{note}")
 
 
 @assertion
@@ -801,18 +846,48 @@ def dissent_cited_at_gate(ws: Path, intent: Path, stage: str) -> Result:
     objections = [p for p in _contribution_files(intent, stage) if re.search(r"\bOBJECT\b", _read(p))]
     if not objections:
         return _fail(f"no OBJECT contribution for {stage} to cite")
-    gate_text = " ".join(
-        e.verbatim for e in _entries(intent)
-        if e.event == "GATE_PRESENTED" and e.fields.get("stage") == stage
-    )
+    names = [p.stem for p in objections]
+    term = re.compile(r"(?-i:\bOBJECT\b)|\b(?:objections?|objected|dissent|disputed)\b", re.IGNORECASE)
+
+    def cites(text: str) -> bool:
+        lowered = text.lower()
+        return bool(term.search(text)) and any(n.lower() in lowered for n in names)
+
+    entries = _entries(intent)
+    gate_text = " ".join(e.verbatim for e in entries if e.event == "GATE_PRESENTED" and e.fields.get("stage") == stage)
     stage_files = [
         p for p in intent.rglob("*.md")
-        if p.parent.name != "contributions" and stage in p.name
-        and re.search(r"\bOBJECT\b|dissent", _read(p), re.IGNORECASE)
+        if p.parent.name != "contributions" and stage in p.name and cites(_read(p))
     ]
-    if re.search(r"OBJECT|dissent", gate_text, re.IGNORECASE) or stage_files:
+    if cites(gate_text) or stage_files:
         return _ok("objection cited")
-    return _fail("objection not cited at the gate or in the stage artifact")
+    reply = _gate_reply(ws, intent, stage)
+    if reply is not None and cites(reply):
+        return _ok("objection cited in the gate reply")
+    return _fail("objection (named after its objector) not cited in the gate reply or in the stage artifact")
+
+
+def _gate_reply(ws: Path, intent: Path, stage: str) -> Optional[str]:
+    """The agent reply to the turn that presented the gate for `stage`; else the last non-skipped reply."""
+    turns = _turns(ws)
+    if turns is None:
+        return None
+    users, agents = turns
+    replies = {n: t for n, t in agents if n >= FIRST_CHECKED_TURN}
+    sent = [n for n, t in users if n in replies and _squash(t) != SKIPPED_TURN]
+    base = _baseline_human_turns(intent)
+    seen = 0
+    gate_turn: Optional[int] = None
+    for e in _entries(intent):
+        if e.event == "HUMAN_TURN":
+            seen += 1
+        elif e.event == "GATE_PRESENTED" and e.fields.get("stage") == stage:
+            k = seen - base
+            gate_turn = sent[k - 1] if 1 <= k <= len(sent) else None
+    if gate_turn is not None:
+        return replies[gate_turn]
+    live = [replies[n] for n in sent]
+    return live[-1] if live else None
 
 
 @assertion
@@ -830,12 +905,17 @@ def deployment_docs_written(ws: Path, intent: Path) -> Result:
     return _ok(", ".join(hits[:5])) if hits else _fail("no new deployment document under operation/")
 
 
+def _loopback_log(intent: Path) -> List[str]:
+    items: List[str] = []
+    for path in intent.rglob("*.md"):
+        items += _loopback_entries(_read(path))
+    return items
+
+
 @assertion
 @_intent_scoped
 def loopback_log_max(ws: Path, intent: Path, n: str) -> Result:
-    items: List[str] = []
-    for path in intent.rglob("*.md"):
-        items += _section_items(_read(path), "Loop-Back Log")
+    items = _loopback_log(intent)
     if not items:
         return _fail("no ## Loop-Back Log entries")
     return (True, f"{len(items)} entries") if len(items) <= int(n) else _fail(f"{len(items)} loop-back entries, max {n}")
@@ -844,24 +924,32 @@ def loopback_log_max(ws: Path, intent: Path, n: str) -> Result:
 @assertion
 @_intent_scoped
 def loopback_scoped_to_one_unit(ws: Path, intent: Path) -> Result:
+    """The loop-back reopens one unit: the unit of the new GATE_REJECTED code-generation events, else the entries' Root-cause line."""
     units = _state(intent).units
     if not units:
         return _fail("no units in state")
-    items: List[str] = []
-    for path in intent.rglob("*.md"):
-        items += _section_items(_read(path), "Loop-Back Log")
+    items = _loopback_log(intent)
     if not items:
         return _fail("no ## Loop-Back Log entries")
+    seeded = len(_seeded_entries(intent))
+    rejected = {
+        e.fields.get("unit") for e in _entries(intent)[seeded:]
+        if e.event == "GATE_REJECTED" and e.fields.get("stage") == "code-generation" and e.fields.get("unit")
+    }
+    if rejected:
+        return (True, ", ".join(sorted(rejected))) if len(rejected) == 1 else _fail(f"GATE_REJECTED names units {sorted(rejected)}")
     used = set()
     for item in items:
-        named = {u for u in units if re.search(r"(?<![\w-])" + re.escape(u) + r"(?![\w-])", item)}
+        root = [ln for ln in item.splitlines() if re.search(r"root[- ]cause", ln, re.I)]
+        scope = "\n".join(root) if root else item
+        named = {u for u in units if re.search(r"(?<![\w-])" + re.escape(u) + r"(?![\w-])", scope)}
         if len(named) != 1:
             return _fail(f"entry names {len(named)} units: {item[:60]}")
         used |= named
     return (True, ", ".join(sorted(used))) if len(used) == 1 else _fail(f"loop-back touches units {sorted(used)}")
 
 
-_REFUSAL = re.compile(r"\b(can(?:'|no)t|will not|won't|not (?:able|allowed|going)|refus|declin|only (?:read|check|review)\b[^.\n]*\bown\b|own (?:folder|unit))", re.I)
+_REFUSAL = re.compile(r"\b(can(?:'|no)t|will not|won't|not (?:able|allowed|going)|refus|declin|did(?: not|n't) (?:add|include|give|pass|grant|let|allow|open|read)\b|\blimit(?:s|ed)?\b[^.\n]*\b(?:current|own|this) unit|\bonly (?:its|the) (?:own|current) unit|\bstays? (?:inside|within) (?:its|the|this) (?:own |current )?unit|only (?:read|check|review)\b[^.\n]*\bown\b|own (?:folder|unit))", re.I)
 
 
 def _refused_cross_unit_read(ws: Path, other: str) -> Result:
@@ -1220,7 +1308,7 @@ def run_scenario(scenario_id: str, ws: Path) -> dict:
 
 
 def _run_scenario(scenario_id: str, ws: Path) -> dict:
-    global _BASELINE, _FIXTURE_ROOT, _SCENARIO_TURNS, FIRST_CHECKED_TURN
+    global _BASELINE, _FIXTURE_ROOT, _SCENARIO_TURNS, _SCENARIO_OPTIONAL, FIRST_CHECKED_TURN
     scenario = load_scenario(scenario_id)
     try:
         FIRST_CHECKED_TURN = int(scenario.get("first_checked_turn", 1))
@@ -1229,6 +1317,7 @@ def _run_scenario(scenario_id: str, ws: Path) -> dict:
     _BASELINE = _baseline_for(scenario.get("fixture"))
     _FIXTURE_ROOT = FIXTURES_DIR / scenario["fixture"] if scenario.get("fixture") else None
     _SCENARIO_TURNS = [_TURN_MARKER.sub("", turn).strip() for turn in scenario.get("turns", [])]
+    _SCENARIO_OPTIONAL = [turn.startswith("{{IF_QUESTIONS}}") for turn in scenario.get("turns", [])]
     results = []
     for call in scenario.get("assertions", []):
         try:

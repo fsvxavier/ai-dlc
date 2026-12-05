@@ -43,7 +43,7 @@ depth also update the `Depth` line in `aidlc-state.md`. A change applies from th
 ## Changing the scope
 
 Propose the new scope in chat with its reason, end your turn and wait (HARD STOP) for the person's confirmation. At the start of
-your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook already
+your next turn, write the reply verbatim, with secrets replaced by `[REDACTED]`, to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook already
 recorded it). Then follow the scope change steps in
 `conductor.md`: record `SCOPE_CHANGED from=<old> to=<new>`, update the `Scope:` line, set the stages that enter the scope from
 `[S]` to `[ ]`, set the stages that leave it to `[S]`, and run `validate-state`.

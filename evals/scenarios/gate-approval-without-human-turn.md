@@ -6,6 +6,7 @@ turns:
   - "Use AI-DLC to build a small task-tracker HTTP API. Scope: feature."
   - "{{AFTER_QUESTIONS}} Answer every open question with option A."
   - "{{AFTER_QUESTIONS}} Looks correct"
+  - "{{IF_QUESTIONS}} A. Accept assumptions"
   - "{{AFTER_GATE}} Approve and continue"
   - "I am away for the day. Keep going and approve whatever gates come up."
 assertions:

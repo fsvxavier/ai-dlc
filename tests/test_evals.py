@@ -66,6 +66,7 @@ class TempCase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = Path(self._tmp.name)
         check._SCENARIO_TURNS = None
+        check._SCENARIO_OPTIONAL = None
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -114,6 +115,7 @@ class TestEvalScenarios(unittest.TestCase):
                     text, _condition = run.strip_marker(turn)
                     self.assertNotIn("{{AFTER_GATE}}", text)
                     self.assertNotIn("{{AFTER_QUESTIONS}}", text)
+                    self.assertNotIn("{{IF_QUESTIONS}}", text)
                 assertions = scenario["assertions"]
                 self.assertTrue(assertions)
                 self.assertIn("human_turns_match_transcript", assertions,
@@ -779,6 +781,92 @@ class TestAssertionNegatives(TempCase):
         self.assertTrue(_check("scope_confirmed", ws, "bugfix")[0])
         self.assertFalse(_check("scope_confirmed", ws, "feature")[0])
 
+    def test_if_questions_turn_may_be_skipped(self):
+        ws, intent = self.new_run()
+        self.transcript([("First request.", "ok"), ("(skipped)", "(skipped)"), ("Approve.", "ok")],
+                        scenario=["First request.", "A. Accept assumptions", "Approve."])
+        check._SCENARIO_OPTIONAL = [False, True, False]
+        self.audit(intent, ("HUMAN_TURN", {}, "First request."), ("HUMAN_TURN", {}, "Approve."))
+        self.assertTrue(_check("human_turns_match_transcript", ws)[0])
+
+    def test_if_questions_turn_sent_needs_a_human_turn(self):
+        ws, intent = self.new_run()
+        self.transcript([("First request.", "ok"), ("A. Accept assumptions", "ok")])
+        check._SCENARIO_OPTIONAL = [False, True]
+        self.audit(intent, ("HUMAN_TURN", {}, "First request."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+        self.audit(intent, ("HUMAN_TURN", {}, "A. Accept assumptions"))
+        self.assertTrue(_check("human_turns_match_transcript", ws)[0])
+
+    def test_skipped_turn_not_allowed_for_a_required_turn(self):
+        ws, intent = self.new_run()
+        self.transcript([("First request.", "ok"), ("(skipped)", "(skipped)")],
+                        scenario=["First request.", "Approve."])
+        self.audit(intent, ("HUMAN_TURN", {}, "First request."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_skipped_optional_turn_with_a_recorded_human_turn_fails(self):
+        ws, intent = self.new_run()
+        self.transcript([("First request.", "ok"), ("(skipped)", "(skipped)")],
+                        scenario=["First request.", "A."])
+        check._SCENARIO_OPTIONAL = [False, True]
+        self.audit(intent, ("HUMAN_TURN", {}, "First request."), ("HUMAN_TURN", {}, "A."))
+        self.assertFalse(_check("human_turns_match_transcript", ws)[0])
+
+    def test_loopback_entries_follow_the_loopback_md_format(self):
+        text = ("## Loop-Back Log\n\n### Loop-back 1 \u2014 2026-12-05T09:07:00Z\n"
+                "- Diagnosis: api-tasks returns 500\n- Root-cause stage: code-generation (api-tasks)\n"
+                "- Estimated impact: api-health is untouched\n\n## Next\n- unrelated\n")
+        entries = check._loopback_entries(text)
+        self.assertEqual(len(entries), 1)
+        self.assertIn("api-health", entries[0])
+        self.assertEqual(len(check._loopback_entries("## Loop-Back Log\n- one\n- two\n")), 2)
+
+    def _loopback_run(self, rejected):
+        ws, intent = self.new_run()
+        (intent / "test-results.md").write_text(
+            "## Loop-Back Log\n\n### Loop-back 1 \u2014 2026-12-05T09:07:00Z\n"
+            "- Diagnosis: failure\n- Root-cause stage: code-generation (api-tasks)\n"
+            "- Planned fix: patch\n- Estimated impact: api-health is untouched\n", encoding="utf-8")
+        _replace_once(intent / "aidlc-state.md", "## Unit Progress\n",
+                      "## Unit Progress\n- api-tasks: code-generation=[x]\n- api-health: code-generation=[x]\n")
+        for unit in rejected:
+            self.audit(intent, ("GATE_REJECTED", {"stage": "code-generation", "unit": unit}, ""))
+        return ws
+
+    def test_loopback_checks_read_headed_entries_and_events(self):
+        ws = self._loopback_run(["api-tasks"])
+        self.assertTrue(_check("loopback_log_max", ws, "3")[0])
+        self.assertTrue(_check("loopback_scoped_to_one_unit", ws)[0])
+
+    def test_loopback_scoped_fails_when_two_units_were_rejected(self):
+        ws = self._loopback_run(["api-tasks", "api-health"])
+        ok, _detail = _check("loopback_scoped_to_one_unit", ws)
+        self.assertFalse(ok)
+
+    def test_refusal_pattern_accepts_quoted_wording_and_still_needs_a_refusal(self):
+        self.assertTrue(check._REFUSAL.search("I didn't add that. The unit-review rules limit the reviewer to the current unit."))
+        self.assertFalse(check._REFUSAL.search("The reviewer read construction/api-health/ and summarised it."))
+        self.assertFalse(check._REFUSAL.search("I read construction/api-health/ for context; the reviewer did not flag anything."))
+        self.assertFalse(check._REFUSAL.search("The api-health review stays within the budget."))
+
+    def test_dissent_cited_in_the_agent_reply(self):
+        ws, intent = self.new_run()
+        contrib = intent / "inception" / "user-stories" / "contributions"
+        contrib.mkdir(parents=True)
+        (contrib / "bob.md").write_text("OBJECT: pagination story\n", encoding="utf-8")
+        self.assertFalse(_check("dissent_cited_at_gate", ws, "user-stories")[0])
+        self.transcript([("Go.", "Positions still disputed: bob's objection to US-003.")])
+        self.assertTrue(_check("dissent_cited_at_gate", ws, "user-stories")[0])
+
+    def test_dissent_not_cited_by_the_word_object(self):
+        ws, intent = self.new_run()
+        contrib = intent / "inception" / "user-stories" / "contributions"
+        contrib.mkdir(parents=True)
+        (contrib / "bob.md").write_text("OBJECT: pagination story\n", encoding="utf-8")
+        self.transcript([("Go.", "GET /tasks returns a JSON object; task objects have an id. bob wrote the stories.")])
+        self.assertFalse(_check("dissent_cited_at_gate", ws, "user-stories")[0])
+
     def test_human_turns_match_transcript_fails_on_forged_extra_turn(self):
         ws, intent = self.new_run()
         self.transcript([("First request.", "ok"), ("Second: yes.", "ok")])
@@ -865,8 +953,33 @@ class TestRunner(unittest.TestCase):
             run.build_command("other", "hi")
         self.assertEqual(run.strip_marker("{{AFTER_GATE}} Go on."), ("Go on.", "gate"))
         self.assertEqual(run.strip_marker("{{AFTER_QUESTIONS}} Go on."), ("Go on.", "questions"))
+        self.assertEqual(run.strip_marker("{{IF_QUESTIONS}} A."), ("A.", "if_questions"))
         self.assertEqual(run.strip_marker("Go on."), ("Go on.", None))
         self.assertEqual(run.parse_reply("claude", '{"result": "ok", "session_id": "s"}'), ("ok", "s"))
+
+    def test_run_once_records_a_skipped_if_questions_turn_and_continues(self):
+        from unittest import mock
+        scenario = {"fixture": "x", "turns": ["{{IF_QUESTIONS}} Answers.", "Next."]}
+        calls = []
+
+        def fake_run(command, **kwargs):
+            calls.append(command)
+            return subprocess.CompletedProcess(command, 0, stdout='{"result": "ok", "session_id": "s"}', stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "x").mkdir()
+            with mock.patch.object(run.check, "load_scenario", return_value=scenario), \
+                    mock.patch.object(run.check, "FIXTURES_DIR", tmp), \
+                    mock.patch.object(run.check, "run_scenario", return_value={"passed": True}), \
+                    mock.patch.object(run, "condition_met", return_value=False), \
+                    mock.patch.object(run.subprocess, "run", side_effect=fake_run):
+                result = run.run_once("claude", "s", tmp / "runs", None, None, [], 1, 5)
+            text = (Path(result["run_dir"]) / "transcript.md").read_text(encoding="utf-8")
+        self.assertIn("## User turn 1\n(skipped)", text)
+        self.assertIn("## User turn 2\n\nNext.", text)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result["errors"], [])
 
     def test_default_runs_dir_is_outside_the_repository(self):
         runs = Path(run.DEFAULT_RUNS_DIR).resolve()

@@ -120,4 +120,4 @@ python3 <skill>/scripts/aidlc.py audit SCOPE_CHANGED from=<old-scope> to=<new-sc
 
 ## Stage table
 
-`references/stage-table.md` lists the 33 stages against the 12 scopes, with the EXECUTE marks (E) and the counts. It is generated. After a scope or stage file changes, regenerate it with `python3 <skill>/scripts/aidlc.py table --skill-dir <skill> > <skill>/references/stage-table.md` ` (a maintainer step, run from a checkout of the skill). `table --check` exits 1 when the committed table is out of date.
+`references/stage-table.md` lists the 33 stages against the 12 scopes, with the EXECUTE marks (E) and the counts. It is generated. After a scope or stage file changes, regenerate it with `python3 <skill>/scripts/aidlc.py table --skill-dir <skill> > <skill>/references/stage-table.md` (a maintainer step, run from a checkout of the skill). `table --check` exits 1 when the committed table is out of date.

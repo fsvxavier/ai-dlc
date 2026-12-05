@@ -1,10 +1,10 @@
 # Scopes
 
-A scope decides which stages of the 33 run. Membership lives in each stage file's `scopes` list. The scope file in `references/scopes/<name>.md` holds the scope's frontmatter (the ceremony keys below) and the reasons for its stage set. Commands in this file run from the skill folder, as `python3 scripts/aidlc.py`.
+A scope decides which stages of the 33 run. Membership lives in each stage file's `scopes` list. The scope file in `references/scopes/<name>.md` holds the scope's frontmatter (the ceremony keys below) and the reasons for its stage set. Commands in this file run from the project root, as `python3 <skill>/scripts/aidlc.py` (`<skill>` is the folder that holds SKILL.md).
 
 ## Choosing a scope
 
-1. Match the request against the keyword triggers: `python3 scripts/aidlc.py scope-match "<request text>"`.
+1. Match the request against the keyword triggers: `python3 <skill>/scripts/aidlc.py scope-match "<request text>"`.
 2. Show the person the matches and the alternatives. Ask them to choose. Never pick a scope silently.
 3. No match, or more than one match: the conductor acts as the composer (see "Choosing a scope" in `conductor.md`). It scores the five factors with `aidlc.py ars`, and proposes one scope with its justification. Use the "when to use" list below to check the proposal.
 4. Keyword matching only proposes candidates. The person always confirms the scope.
@@ -93,7 +93,7 @@ The ARS measures how much ceremony a change needs. Score five components, each f
 The score is `round(100 × (0.20·iae + 0.30·csu + 0.25·ve + 0.15·r + 0.10·ua))`. Run the script rather than computing it by hand:
 
 ```
-python3 scripts/aidlc.py ars --iae 0.2 --csu 0.3 --ve 0.2 --r 0.1 --ua 0.4
+python3 <skill>/scripts/aidlc.py ars --iae 0.2 --csu 0.3 --ve 0.2 --r 0.1 --ua 0.4
 ```
 
 It prints the score and the band, for example `24 focused`. It exits 2 when a factor is outside [0, 1].
@@ -115,9 +115,9 @@ A change that grows past its scope (more files, a new behaviour, a design questi
 After the person confirms, record the change and update the Scope line in aidlc-state.md:
 
 ```
-python3 scripts/aidlc.py audit SCOPE_CHANGED from=<old-scope> to=<new-scope>
+python3 <skill>/scripts/aidlc.py audit SCOPE_CHANGED from=<old-scope> to=<new-scope>
 ```
 
 ## Stage table
 
-`references/stage-table.md` lists the 33 stages against the 12 scopes, with the EXECUTE marks (E) and the counts. It is generated. After a scope or stage file changes, regenerate it with `python3 scripts/aidlc.py table --skill-dir . > references/stage-table.md`. `table --check` exits 1 when the committed table is out of date.
+`references/stage-table.md` lists the 33 stages against the 12 scopes, with the EXECUTE marks (E) and the counts. It is generated. After a scope or stage file changes, regenerate it with `python3 <skill>/scripts/aidlc.py table --skill-dir <skill> > <skill>/references/stage-table.md` ` (a maintainer step, run from a checkout of the skill). `table --check` exits 1 when the committed table is out of date.

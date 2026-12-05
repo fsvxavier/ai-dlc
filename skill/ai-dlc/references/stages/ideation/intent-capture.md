@@ -114,7 +114,7 @@ stage.
 
    Ask in this file only. Never put the questions in the chat. End your turn and
    wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
-   (pipe the reply exactly as written); skip this if a hook already recorded it.
+   (the reply exactly as written); skip this if a hook already recorded it.
    Never record a HUMAN_TURN you did not receive.
 4. Collect the answers. Run `python3 <skill>/scripts/aidlc.py answers ideation/intent-capture-questions.md`.
    It exits 1 while any answer is empty. Accept only an answer given for each

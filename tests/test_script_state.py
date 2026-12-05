@@ -1,5 +1,6 @@
 """State parsing, next-stage rule, gate validation and status of aidlc.py."""
 import dataclasses
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,7 @@ from tests._load import SCRIPT_PATH, load_aidlc
 
 aidlc = load_aidlc()
 FIXTURE_SKILL = Path(__file__).resolve().parent / "fixtures" / "mini-skill"
+TEMPLATE = Path(__file__).resolve().parent.parent / "skill" / "ai-dlc" / "references" / "templates" / "aidlc-state.md"
 TODAY = date(2026, 12, 5)
 
 
@@ -138,6 +140,14 @@ class TestNextStage(IntentMixin, unittest.TestCase):
         with self.assertRaises(aidlc.AidlcError):
             aidlc.next_stage(broken, state)
 
+    def test_next_unit_skips_skipped_unit(self):
+        state = self.state(
+            "full",
+            {"zeta-intake": "x", "beta-plan": "x", "gamma-design": " "},
+            units=["- unit-a: gamma-design=[S]", "- unit-b: gamma-design=[ ]"],
+        )
+        self.assertEqual(aidlc._next_line(self.stages, state), "gamma-design unit=unit-b")
+
     def test_next_uses_active_intent_cursor(self):
         older = aidlc.init_intent(self.root, "Old work", "full", today=date(2026, 11, 1))
         newer = aidlc.init_intent(self.root, "New work", "full", today=TODAY)
@@ -179,6 +189,57 @@ class TestValidateState(IntentMixin, unittest.TestCase):
         errors = aidlc.validate_state(self.stages, state, entries)
         self.assertEqual(len(errors), 1)
         self.assertIn("without HUMAN_TURN", errors[0])
+
+    def test_validate_flags_self_approval_after_gate(self):
+        # The HUMAN_TURN comes after the approval, so the model approved its own gate.
+        state = self.state("full", {"zeta-intake": "x", "beta-plan": "x"})
+        entries = [
+            aidlc.AuditEntry("2026-12-05T03:00:00Z", "GATE_PRESENTED", {"stage": "beta-plan"}),
+            aidlc.AuditEntry("2026-12-05T03:01:00Z", "GATE_APPROVED", {"stage": "beta-plan"}),
+            aidlc.AuditEntry("2026-12-05T03:02:00Z", "HUMAN_TURN", {}, "Pode seguir"),
+        ]
+        errors = aidlc.validate_state(self.stages, state, entries)
+        self.assertTrue(any("beta-plan" in e and "without HUMAN_TURN" in e for e in errors), errors)
+
+    def test_validate_flags_approval_without_presentation(self):
+        state = self.state("full", {"zeta-intake": "x", "beta-plan": "x"})
+        entries = [
+            aidlc.AuditEntry("2026-12-05T03:00:00Z", "HUMAN_TURN", {}, "Pode seguir"),
+            aidlc.AuditEntry("2026-12-05T03:01:00Z", "GATE_APPROVED", {"stage": "beta-plan"}),
+        ]
+        errors = aidlc.validate_state(self.stages, state, entries)
+        self.assertTrue(any("beta-plan" in e and "GATE_PRESENTED" in e for e in errors), errors)
+
+    def test_validate_flags_second_approval_on_same_presentation(self):
+        # One presentation and one human turn cannot authorize two approvals.
+        state = self.state("full", {"zeta-intake": "x", "beta-plan": "x"})
+        entries = [
+            aidlc.AuditEntry("2026-12-05T03:00:00Z", "GATE_PRESENTED", {"stage": "beta-plan"}),
+            aidlc.AuditEntry("2026-12-05T03:01:00Z", "HUMAN_TURN", {}, "Pode seguir"),
+            aidlc.AuditEntry("2026-12-05T03:02:00Z", "GATE_APPROVED", {"stage": "beta-plan"}),
+            aidlc.AuditEntry("2026-12-05T03:03:00Z", "GATE_APPROVED", {"stage": "beta-plan"}),
+        ]
+        errors = aidlc.validate_state(self.stages, state, entries)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("beta-plan", errors[0])
+
+    def test_validate_allows_pending_next_unit(self):
+        # gamma-design unit-a is approved; unit-b is presented and still waiting for the human.
+        state = self.state(
+            "full",
+            {"zeta-intake": "x", "beta-plan": "x", "gamma-design": " "},
+            units=["- unit-a: gamma-design=[x]", "- unit-b: gamma-design=[ ]"],
+        )
+        entries = [
+            aidlc.AuditEntry("2026-12-05T03:00:00Z", "GATE_PRESENTED", {"stage": "beta-plan"}),
+            aidlc.AuditEntry("2026-12-05T03:01:00Z", "HUMAN_TURN", {}, "Pode seguir"),
+            aidlc.AuditEntry("2026-12-05T03:02:00Z", "GATE_APPROVED", {"stage": "beta-plan"}),
+            aidlc.AuditEntry("2026-12-05T03:03:00Z", "GATE_PRESENTED", {"stage": "gamma-design", "unit": "unit-a"}),
+            aidlc.AuditEntry("2026-12-05T03:04:00Z", "HUMAN_TURN", {}, "Aprovado"),
+            aidlc.AuditEntry("2026-12-05T03:05:00Z", "GATE_APPROVED", {"stage": "gamma-design", "unit": "unit-a"}),
+            aidlc.AuditEntry("2026-12-05T03:06:00Z", "GATE_PRESENTED", {"stage": "gamma-design", "unit": "unit-b"}),
+        ]
+        self.assertEqual(aidlc.validate_state(self.stages, state, entries), [])
 
     def test_validate_accepts_human_turn_after_last_presented(self):
         state = self.state("full", {"zeta-intake": "x", "beta-plan": "x"})
@@ -234,6 +295,20 @@ class TestStatus(IntentMixin, unittest.TestCase):
                 "[S] skipped: 0",
             ],
         )
+
+
+class TestTemplate(unittest.TestCase):
+    def test_unit_progress_comment_describes_line_format(self):
+        text = TEMPLATE.read_text(encoding="utf-8")
+        section = text.split("## Unit Progress", 1)[1].split("\n## ", 1)[0]
+        comment = section[section.index("<!--"): section.index("-->") + 3]
+        self.assertNotIn("block", comment)
+        example = [line.split("Example:", 1)[1].strip() for line in comment.splitlines() if "Example:" in line]
+        self.assertEqual(len(example), 1, comment)
+        match = aidlc._UNIT_LINE.match(example[0])
+        self.assertIsNotNone(match, example[0])
+        marks = {slug: mark for slug, mark in aidlc._UNIT_MARK.findall(match.group(2))}
+        self.assertEqual(marks, {"functional-design": "x", "nfr-requirements": "-"})
 
 
 if __name__ == "__main__":

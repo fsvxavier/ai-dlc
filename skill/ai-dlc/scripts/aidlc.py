@@ -536,7 +536,7 @@ def _next_line(stages: List[Stage], state: State) -> Optional[str]:
     stage = {s.slug: s for s in stages}[slug]
     if stage.for_each == "unit":
         for unit, marks in state.units.items():
-            if marks.get(slug) != "x":
+            if marks.get(slug) not in ("x", "S"):
                 return f"{slug} unit={unit}"
     return slug
 
@@ -572,15 +572,34 @@ def validate_state(stages: List[Stage], state: State, audit: object) -> List[str
     for slug, mark in state.marks.items():
         if mark == "x" and gated(slug) and slug not in approved:
             errors.append(f"{slug}: [x] without GATE_APPROVED stage={slug}")
-    # (c) GATE_APPROVED needs a HUMAN_TURN after the last GATE_PRESENTED of that stage
-    for slug in sorted(s for s in approved if s and gated(s)):
-        last_presented = max(
-            (i for i, e in enumerate(entries)
-             if e.event == "GATE_PRESENTED" and e.fields.get("stage") == slug),
-            default=-1,
-        )
-        if not any(e.event == "HUMAN_TURN" for e in entries[last_presented + 1:]):
-            errors.append(f"{slug}: GATE_APPROVED without HUMAN_TURN after the last GATE_PRESENTED")
+    # (c) each GATE_APPROVED pairs with the latest GATE_PRESENTED for the same (stage, unit).
+    # A HUMAN_TURN must lie between that presentation and the approval, and the presentation
+    # may be closed by only one approval.
+    for i, entry in enumerate(entries):
+        slug = entry.fields.get("stage")
+        if entry.event != "GATE_APPROVED" or not slug or not gated(slug):
+            continue
+        unit = entry.fields.get("unit") or None
+        label = f"{slug} unit={unit}" if unit else slug
+        presented = [
+            j for j, e in enumerate(entries[:i])
+            if e.event == "GATE_PRESENTED"
+            and e.fields.get("stage") == slug
+            and (e.fields.get("unit") or None) == unit
+        ]
+        if not presented:
+            errors.append(f"{label}: GATE_APPROVED without GATE_PRESENTED")
+            continue
+        window = entries[presented[-1] + 1:i]
+        if any(
+            e.event == "GATE_APPROVED"
+            and e.fields.get("stage") == slug
+            and (e.fields.get("unit") or None) == unit
+            for e in window
+        ):
+            errors.append(f"{label}: second GATE_APPROVED on the same GATE_PRESENTED")
+        elif not any(e.event == "HUMAN_TURN" for e in window):
+            errors.append(f"{label}: GATE_APPROVED without HUMAN_TURN after the last GATE_PRESENTED")
     # (d) outside the scope the mark must be [S]
     for stage in ordered:
         mark = state.marks.get(stage.slug)

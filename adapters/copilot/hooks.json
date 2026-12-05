@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "userPromptSubmitted": [
+      {"type": "command", "bash": "python3 {{SKILL_DIR}}/scripts/hook_human_turn.py", "timeoutSec": 30}
+    ],
+    "agentStop": [
+      {"type": "command", "bash": "python3 {{SKILL_DIR}}/scripts/hook_guard.py stop", "timeoutSec": 30}
+    ]
+  }
+}

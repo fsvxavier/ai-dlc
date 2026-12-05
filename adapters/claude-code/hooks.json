@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 {{SKILL_DIR}}/scripts/hook_human_turn.py"}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "python3 {{SKILL_DIR}}/scripts/hook_guard.py pre-write"}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python3 {{SKILL_DIR}}/scripts/hook_guard.py stop"}]}
+    ]
+  }
+}

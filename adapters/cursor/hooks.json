@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {"command": "python3 {{SKILL_DIR}}/scripts/hook_human_turn.py"}
+    ],
+    "stop": [
+      {"command": "python3 {{SKILL_DIR}}/scripts/hook_guard.py stop"}
+    ]
+  }
+}

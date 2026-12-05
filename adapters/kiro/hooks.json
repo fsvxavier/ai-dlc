@@ -1,0 +1,10 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "aidlc-stop-check",
+      "trigger": "Stop",
+      "action": {"type": "command", "command": "python3 {{SKILL_DIR}}/scripts/hook_guard.py stop"}
+    }
+  ]
+}

@@ -800,9 +800,14 @@ def sensor_traceability(trace_json: Path) -> List[str]:
 
     findings: List[str] = []
     for req in requirements:
-        linked = _trace_refs(req, "stories")
-        findings += [f"ORPHAN:{ref}" for ref in linked if ref not in story_ids]
-        if not any(ref in story_ids for ref in linked):
+        linked_stories = _trace_refs(req, "stories")
+        linked_units = _trace_refs(req, "units")
+        findings += [f"ORPHAN:{ref}" for ref in linked_stories if ref not in story_ids]
+        findings += [f"ORPHAN:{ref}" for ref in linked_units if ref not in unit_ids]
+        # A requirement is covered by an existing story or, when no story exists, by an existing unit.
+        covered = any(ref in story_ids for ref in linked_stories) or any(
+            ref in unit_ids for ref in linked_units)
+        if not covered:
             findings.append(f"GAP:{_trace_id(req, 'id')}")
     for story in stories:
         linked = _trace_refs(story, "units")

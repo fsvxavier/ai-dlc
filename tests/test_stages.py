@@ -1,8 +1,8 @@
-"""Stage files: frontmatter contract for the initialization and ideation groups.
+"""Stage files: frontmatter contract for the initialization, ideation and inception groups.
 
-Later tasks extend this file with the inception, construction and operation
-groups and with the cross-stage checks (total count, ALWAYS and for_each sets,
-consumes producers).
+Later tasks extend this file with the construction and operation groups and
+with the cross-stage checks (total count, ALWAYS and for_each sets, consumes
+producers).
 """
 import re
 import unittest
@@ -42,19 +42,36 @@ IDEATION = {
     "rough-mockups": "1.6",
     "approval-handoff": "1.7",
 }
-GROUP = {**INITIALIZATION, **IDEATION}
-EXPECTED_ORDER = {"initialization": INITIALIZATION, "ideation": IDEATION}
+INCEPTION = {
+    "reverse-engineering": "2.1",
+    "practices-discovery": "2.2",
+    "requirements-analysis": "2.3",
+    "user-stories": "2.4",
+    "refined-mockups": "2.5",
+    "domain-design": "2.6",
+    "units-generation": "2.7",
+    "contract-design": "2.8",
+    "delivery-planning": "2.9",
+}
+GROUP = {**INITIALIZATION, **IDEATION, **INCEPTION}
+EXPECTED_ORDER = {
+    "initialization": INITIALIZATION,
+    "ideation": IDEATION,
+    "inception": INCEPTION,
+}
 ALWAYS = {
     "workspace-scaffold", "workspace-detection", "state-init",
     "intent-capture", "scope-definition", "approval-handoff",
+    "requirements-analysis", "units-generation", "delivery-planning",
 }
-LEAN = set(INITIALIZATION)  # the lean scope takes the three init stages of this group
+# The lean scope takes the three init stages and requirements-analysis of this group.
+LEAN = {*INITIALIZATION, "requirements-analysis"}
 
 BLOCK_SCALAR = re.compile(r"^\s*[A-Za-z_][\w-]*\s*:\s*[>|][-+]?\s*$")
 
 
 def _group_files():
-    """Map (phase, slug) -> path for every stage file in the two groups."""
+    """Map (phase, slug) -> path for every stage file in the three groups."""
     found = {}
     for phase in EXPECTED_ORDER:
         for path in sorted((STAGES_DIR / phase).glob("*.md")):
@@ -75,15 +92,14 @@ class TestStageFiles(unittest.TestCase):
         for key, path in self.files.items():
             self.parsed[key] = aidlc.parse_frontmatter(path.read_text(encoding="utf-8"))
 
-    def test_group_has_three_initialization_and_seven_ideation_files(self):
-        init = sorted(slug for phase, slug in self.files if phase == "initialization")
-        ideation = sorted(slug for phase, slug in self.files if phase == "ideation")
-        self.assertEqual(init, sorted(INITIALIZATION))
-        self.assertEqual(ideation, sorted(IDEATION))
-        self.assertEqual(len(self.files), 10)
+    def test_group_has_three_init_seven_ideation_and_nine_inception_files(self):
+        for phase, expected in EXPECTED_ORDER.items():
+            found = sorted(slug for group, slug in self.files if group == phase)
+            self.assertEqual(found, sorted(expected), msg=phase)
+        self.assertEqual(len(self.files), 19)
 
     def test_every_file_parses(self):
-        self.assertEqual(len(self.parsed), 10)
+        self.assertEqual(len(self.parsed), 19)
         for key, fm in self.parsed.items():
             self.assertIsInstance(fm, dict, msg=str(key))
 
@@ -128,7 +144,9 @@ class TestStageFiles(unittest.TestCase):
 
     def test_loader_reads_group_in_order(self):
         stages = [s for s in aidlc.load_stages(SKILL_DIR) if s.phase in EXPECTED_ORDER]
-        self.assertEqual([s.slug for s in stages], [*INITIALIZATION, *IDEATION])
+        self.assertEqual(
+            [s.slug for s in stages], [*INITIALIZATION, *IDEATION, *INCEPTION],
+        )
         self.assertEqual(
             [s.order for s in stages],
             [tuple(map(int, GROUP[s.slug].split("."))) for s in stages],
@@ -205,6 +223,80 @@ class TestStageBodies(unittest.TestCase):
                 self.assertEqual(path, f"{phase}/{slug}-questions.md", msg=slug)
             if phase == "ideation":
                 self.assertTrue(paths, msg=f"{slug}: no questions file named")
+
+
+AUDIT_CALL = re.compile(r"aidlc\.py audit ([A-Z_]+)([^`\n]*)")
+TRACE_FILE = re.compile(r"[\w./-]*traceability\.json")
+STEP_ITEM = re.compile(r"^\d+\. ", re.MULTILINE)
+WAIT_WORD = re.compile(r"\bwait\b", re.IGNORECASE)
+AUDIT_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _steps(body: str):
+    """Each numbered item of the Steps section, as its own text."""
+    section = body[_heading_at(body, "Steps"):_heading_at(body, "Artifacts")]
+    starts = [m.start() for m in STEP_ITEM.finditer(section)]
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(section)
+        yield section[start:end]
+
+
+class TestInceptionStageRules(unittest.TestCase):
+    """Protocol rules the inception stages must follow (task 9 review fixes)."""
+
+    def setUp(self):
+        self.bodies = {}
+        self.fm = {}
+        for key, path in _group_files().items():
+            if key[0] != "inception":
+                continue
+            text = path.read_text(encoding="utf-8")
+            self.bodies[key[1]] = _body(text)
+            self.fm[key[1]] = aidlc.parse_frontmatter(text)
+
+    def test_audit_keys_match_the_script_pattern(self):
+        for slug, body in self.bodies.items():
+            for match in AUDIT_CALL.finditer(body):
+                for token in match.group(2).split():
+                    if "=" in token:
+                        key = token.split("=", 1)[0]
+                        self.assertRegex(key, AUDIT_KEY, msg=f"{slug}: audit key {key!r}")
+
+    def test_traceability_is_one_shared_file(self):
+        for slug, body in self.bodies.items():
+            for token in TRACE_FILE.findall(body):
+                self.assertEqual(token, "inception/traceability.json", msg=slug)
+
+    def test_every_wait_step_records_the_reply(self):
+        for slug, body in self.bodies.items():
+            for step in _steps(body):
+                if WAIT_WORD.search(step):
+                    self.assertIn("human-turn --verbatim-stdin", step,
+                                  msg=f"{slug}: wait without verbatim record: {step[:80]!r}")
+
+    def test_no_repo_dot_in_codekb_commands(self):
+        for slug, body in self.bodies.items():
+            self.assertNotIn("--repo .", body, msg=slug)
+
+    def test_stage_skipped_always_carries_reason(self):
+        for slug, body in self.bodies.items():
+            for match in re.finditer(r"STAGE_SKIPPED stage=[\w-]+", body):
+                self.assertTrue(body[match.end():].startswith(" reason="),
+                                msg=f"{slug}: {match.group(0)} without reason=")
+
+    def test_summary_confirmation_is_recorded_when_declared(self):
+        for slug, fm in self.fm.items():
+            if fm.get("summary_confirmation") == "required":
+                self.assertIn(f"SUMMARY_CONFIRMATION_RECORDED stage={slug}", self.bodies[slug],
+                              msg=slug)
+
+    def test_plan_and_verification_questions_offer_other_and_recommended(self):
+        for slug in ("units-generation", "delivery-planning"):
+            self.assertIn("X) Other", self.bodies[slug], msg=slug)
+            self.assertIn("(Recommended)", self.bodies[slug], msg=slug)
+
+    def test_no_stale_codekb_aidlc_note(self):
+        self.assertNotIn("Ignore any path under", self.bodies["reverse-engineering"])
 
 
 if __name__ == "__main__":

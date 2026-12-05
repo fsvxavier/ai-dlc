@@ -51,6 +51,7 @@ A missing process definition in the workspace is not a reason to skip the proces
    tool to the plan, record `DECISION_RECORDED stage=<slug> question_kind=system-install decision=approve package=<name>`; `sudo` stays theirs to run.
 8. **Record every message the person sends.** While an intent is active, at the start of every turn, before you act, write the person's
    whole message verbatim, with secrets replaced by `[REDACTED]` (rule 6), to `<intent>/last-reply.md` (overwrite the file), then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`. The script masks the same values again and refuses a repeat unless you pass `--allow-repeat` for a real repeat.
+   Every message counts, including one you decline or that answers nothing (an install request you refuse, an off-topic note).
    Once per message: never record the same message twice. Before `init` there is no intent; "Start a new intent" step 2 covers those messages.
    Skip the record when a hook has already recorded the message. Never record a HUMAN_TURN you did not receive.
 

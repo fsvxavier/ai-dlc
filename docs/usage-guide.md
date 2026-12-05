@@ -362,4 +362,4 @@ the person names the file or behaviour to change instead. Workspace detection te
 brownfield.
 
 **Is the evaluation result a guarantee?** No. The latest behaviour scenarios pass 24 of 27, each on a single execution (the plan's 3-execution rule was not applied,
-for cost), and the three known misses are recorded in `skill/ai-dlc/evals/results/green-4.md`. The skill is a process with checks, not a proof that every run is correct.
+for cost), and the latest results are in `skill/ai-dlc/evals/results/green-5.md`. The skill is a process with checks, not a proof that every run is correct.

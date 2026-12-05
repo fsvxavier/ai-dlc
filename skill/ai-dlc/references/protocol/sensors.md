@@ -34,6 +34,22 @@ want: fix it, or accept it as it stands. Record their choice with
 `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=sensor-override decision=<accept|fix>`.
 Never override a sensor on your own.
 
+## Extension rules (blocking)
+
+An enabled extension (a `yes` row in the state's `## Extensions` table) adds rule checks to the stages in its "Stage applicability"
+table. See `references/extensions/<name>/<name>.md`. These checks are blocking, whatever the scope's `sensors` key says:
+
+- Judge each rule against the stage's artifacts as `Met`, `Not Met` or `N/A`. `N/A` is written with its reason in the gate message.
+- List each `Not Met` rule in the gate message under `<Name> Findings` (for example `Security Findings`), with its rule ID and a
+  one-line description.
+- The gate does not pass while a finding is open. When the person asks to approve, fix the artifact, check the rule again and show
+  the gate again.
+- Only the person can accept a finding. Ask once, in the questions file. If they accept it, record
+  `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=extension-override decision=accept subject=<RULE-ID>`.
+  Add `unit=<unit>` for a per-unit stage. The latest record per `question_kind` and `subject` stands, and an override applies only to
+  the stage (and unit) where it was recorded.
+  Never accept a finding on your own.
+
 ## Quality targets
 
 A sensor checks the shape of a document. It does not decide whether a number is right. A coverage floor, a latency target or a test

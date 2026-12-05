@@ -59,7 +59,7 @@ them. Do not write a reserved event unless a procedure you are following says to
 | `PHASE_STARTED` | Reserved: the first in-scope stage of a phase is about to run | `phase`, `scope` |
 | `PHASE_COMPLETED` | A phase closes, after its closing gate is approved and the phase check is written | `phase`, `verdict` (`pass` or `stop`) |
 | `SCOPE_CHANGED` | The person confirms a change of scope (`changes.md`) | `from`, `to` |
-| `EXTENSION_DECIDED` | Reserved: an extension is enabled or disabled. The state file's Extensions table is where the decision is kept | `extension`, `enabled` (`yes` or `no`) |
+| `EXTENSION_DECIDED` | The person answers an extension opt-in question (`references/extensions/<name>/<name>.opt-in.md`). The state file's Extensions table keeps the matching row | `extension`, `enabled` (`yes` or `no`) |
 
 ### Stage
 
@@ -86,12 +86,13 @@ them. Do not write a reserved event unless a procedure you are following says to
 
 | Event | Recorded when | Fields |
 |-------|---------------|--------|
-| `DECISION_RECORDED` | A structured decision is made: a scope, a ceremony choice, a sensor override, a revision route, an opt-in | `stage`, `question_kind`, `decision` |
+| `DECISION_RECORDED` | A structured decision is made: a scope, a ceremony choice, a sensor override, a revision route, an opt-in | `stage`, `question_kind`, `decision`, optional `subject` (a rule ID, for `extension-override`) and optional `unit` |
 
 `question_kind` names the question. The kinds that the stages and protocols write are: `assumption-confirmation`,
-`ceremony-<key>`, `codekb-scope`, `failure-response`, `operation-opt-in`, `pipeline-step`, `plan-approval`, `repo-join`,
+`ceremony-<key>`, `codekb-scope`, `extension-mode`, `extension-override`, `failure-response`, `operation-opt-in`, `pipeline-step`, `plan-approval`, `repo-join`,
 `requirement-deferral`, `revision-route`, `scope`, `sensor-override`, `unit-plan` and `verification-command`. The latest
-`DECISION_RECORDED` for a `question_kind` is the one that stands.
+`DECISION_RECORDED` for a `question_kind` is the one that stands. For `extension-override`, the latest record per (`question_kind`,
+`subject`) stands, and only for the stage (and `unit`, for a per-unit stage) where it was recorded.
 
 ### Review
 

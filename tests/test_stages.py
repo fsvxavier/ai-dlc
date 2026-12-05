@@ -1,8 +1,8 @@
-"""Stage files: frontmatter contract for the initialization and ideation groups.
+"""Stage files: frontmatter contract for the initialization, ideation and inception groups.
 
-Later tasks extend this file with the inception, construction and operation
-groups and with the cross-stage checks (total count, ALWAYS and for_each sets,
-consumes producers).
+Later tasks extend this file with the construction and operation groups and
+with the cross-stage checks (total count, ALWAYS and for_each sets, consumes
+producers).
 """
 import re
 import unittest
@@ -42,13 +42,30 @@ IDEATION = {
     "rough-mockups": "1.6",
     "approval-handoff": "1.7",
 }
-GROUP = {**INITIALIZATION, **IDEATION}
-EXPECTED_ORDER = {"initialization": INITIALIZATION, "ideation": IDEATION}
+INCEPTION = {
+    "reverse-engineering": "2.1",
+    "practices-discovery": "2.2",
+    "requirements-analysis": "2.3",
+    "user-stories": "2.4",
+    "refined-mockups": "2.5",
+    "domain-design": "2.6",
+    "units-generation": "2.7",
+    "contract-design": "2.8",
+    "delivery-planning": "2.9",
+}
+GROUP = {**INITIALIZATION, **IDEATION, **INCEPTION}
+EXPECTED_ORDER = {
+    "initialization": INITIALIZATION,
+    "ideation": IDEATION,
+    "inception": INCEPTION,
+}
 ALWAYS = {
     "workspace-scaffold", "workspace-detection", "state-init",
     "intent-capture", "scope-definition", "approval-handoff",
+    "requirements-analysis", "units-generation", "delivery-planning",
 }
-LEAN = set(INITIALIZATION)  # the lean scope takes the three init stages of this group
+# The lean scope takes the three init stages and requirements-analysis of this group.
+LEAN = {*INITIALIZATION, "requirements-analysis"}
 
 BLOCK_SCALAR = re.compile(r"^\s*[A-Za-z_][\w-]*\s*:\s*[>|][-+]?\s*$")
 
@@ -75,15 +92,14 @@ class TestStageFiles(unittest.TestCase):
         for key, path in self.files.items():
             self.parsed[key] = aidlc.parse_frontmatter(path.read_text(encoding="utf-8"))
 
-    def test_group_has_three_initialization_and_seven_ideation_files(self):
-        init = sorted(slug for phase, slug in self.files if phase == "initialization")
-        ideation = sorted(slug for phase, slug in self.files if phase == "ideation")
-        self.assertEqual(init, sorted(INITIALIZATION))
-        self.assertEqual(ideation, sorted(IDEATION))
-        self.assertEqual(len(self.files), 10)
+    def test_group_has_three_init_seven_ideation_and_nine_inception_files(self):
+        for phase, expected in EXPECTED_ORDER.items():
+            found = sorted(slug for group, slug in self.files if group == phase)
+            self.assertEqual(found, sorted(expected), msg=phase)
+        self.assertEqual(len(self.files), 19)
 
     def test_every_file_parses(self):
-        self.assertEqual(len(self.parsed), 10)
+        self.assertEqual(len(self.parsed), 19)
         for key, fm in self.parsed.items():
             self.assertIsInstance(fm, dict, msg=str(key))
 
@@ -128,7 +144,9 @@ class TestStageFiles(unittest.TestCase):
 
     def test_loader_reads_group_in_order(self):
         stages = [s for s in aidlc.load_stages(SKILL_DIR) if s.phase in EXPECTED_ORDER]
-        self.assertEqual([s.slug for s in stages], [*INITIALIZATION, *IDEATION])
+        self.assertEqual(
+            [s.slug for s in stages], [*INITIALIZATION, *IDEATION, *INCEPTION],
+        )
         self.assertEqual(
             [s.order for s in stages],
             [tuple(map(int, GROUP[s.slug].split("."))) for s in stages],

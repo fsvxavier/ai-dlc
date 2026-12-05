@@ -135,5 +135,77 @@ class TestStageFiles(unittest.TestCase):
         )
 
 
+BODY_SECTIONS = (
+    "When it runs", "Inputs", "Steps", "Artifacts", "Sensors", "Learn", "Completion message",
+)
+GATE_EVENT = re.compile(r"GATE_(?:PRESENTED|APPROVED|REJECTED)\b(?!\s+stage=)")
+BARE_HUMAN_TURN = re.compile(r"aidlc\.py human-turn(?!\s+--verbatim)")
+QUESTION_FILE = re.compile(r"[\w./-]*-questions\.md")
+
+
+def _body(text: str) -> str:
+    lines = text.replace("\r\n", "\n").split("\n")
+    end = lines.index("---", 1)
+    return "\n".join(lines[end + 1:])
+
+
+def _heading_at(body: str, heading: str) -> int:
+    match = re.search(rf"^## {re.escape(heading)}[ \t]*$", body, re.MULTILINE)
+    return match.start() if match else -1
+
+
+class TestStageBodies(unittest.TestCase):
+    def setUp(self):
+        self.bodies = {}
+        self.fm = {}
+        for key, path in _group_files().items():
+            text = path.read_text(encoding="utf-8")
+            self.bodies[key] = _body(text)
+            self.fm[key] = aidlc.parse_frontmatter(text)
+
+    def test_required_sections_are_named_in_body(self):
+        for key, fm in self.fm.items():
+            for artifact, headings in (fm.get("required_sections") or {}).items():
+                for heading in headings:
+                    self.assertIn(heading, self.bodies[key],
+                                  msg=f"{key}: {artifact} needs {heading!r} in the body")
+
+    def test_body_sections_in_order(self):
+        for key, body in self.bodies.items():
+            positions = [_heading_at(body, heading) for heading in BODY_SECTIONS]
+            for heading, pos in zip(BODY_SECTIONS, positions):
+                self.assertGreaterEqual(pos, 0, msg=f"{key}: missing ## {heading}")
+            self.assertEqual(positions, sorted(positions), msg=f"{key}: sections out of order")
+
+    def test_gate_wording_matches_phase(self):
+        for (phase, slug), body in self.bodies.items():
+            if phase == "initialization":
+                for token in ("Request changes", "Approve and continue", "GATE_PRESENTED"):
+                    self.assertNotIn(token, body, msg=f"{slug}: {token!r} in an init stage")
+            else:
+                completion = body[_heading_at(body, "Completion message"):]
+                self.assertIn("Request changes", completion, msg=slug)
+                self.assertIn("Approve and continue", completion, msg=slug)
+
+    def test_human_turn_is_only_recorded_verbatim(self):
+        for key, body in self.bodies.items():
+            match = BARE_HUMAN_TURN.search(body)
+            self.assertIsNone(match, msg=f"{key}: bare human-turn at {match and match.start()}")
+
+    def test_gate_events_carry_stage(self):
+        for key, body in self.bodies.items():
+            for match in GATE_EVENT.finditer(body):
+                line = body[match.start(): body.find("\n", match.start())]
+                self.fail(f"{key}: gate event without stage=: {line!r}")
+
+    def test_question_files_match_phase_and_stage(self):
+        for (phase, slug), body in self.bodies.items():
+            paths = QUESTION_FILE.findall(body)
+            for path in paths:
+                self.assertEqual(path, f"{phase}/{slug}-questions.md", msg=slug)
+            if phase == "ideation":
+                self.assertTrue(paths, msg=f"{slug}: no questions file named")
+
+
 if __name__ == "__main__":
     unittest.main()

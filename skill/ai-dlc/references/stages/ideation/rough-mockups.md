@@ -76,11 +76,15 @@ Skip it for initiatives with no interaction to show: record `[S]` and audit
    - For a non-UI initiative: what are the key system interactions and data flows?
 
    Format each question as set out in `references/protocol/questions.md`.
-   Ask in the file, not in the chat. Run `python3 <skill>/scripts/aidlc.py human-turn`
-   and end your turn to wait.
+   Ask in the file, not in the chat. End your turn and wait. When the person
+   replies, record their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers ideation/rough-mockups-questions.md`.
-   It exits 1 while any answer is empty. Accept an answer for each question only.
-   Run contradiction analysis between the UX expectations and the scope constraints.
+   It exits 1 while any answer is empty. Accept an answer for each question. A
+   blanket reply such as "go with the recommended" counts as an answer for the
+   current stage's questions only and never carries to later stages. Run
+   contradiction analysis between the UX expectations and the scope constraints.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary and wait. Record it with
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=rough-mockups`.
@@ -99,15 +103,21 @@ Skip it for initiatives with no interaction to show: record `[S]` and audit
    Every screen or flow traces to a feature or unit in the intent backlog.
 6. Sensors: run the sensors under `## Sensors` on each artifact and fix every finding.
 7. Reviewer. The stage declares `reviewer: product-lead` for `wireframes`, so follow
-   `references/protocol/reviewer.md`. Record `REVIEW_REQUESTED stage=rough-mockups`,
-   then `REVIEW_VERDICT stage=rough-mockups verdict=READY` or `verdict=NOT-READY`.
-   The review is independent: do not review your own artifacts. The review class is
-   advisory, so show a NOT-READY verdict at the gate. Stop after `reviewer_max_iterations: 2`.
+   `references/protocol/reviewer.md`. Record `REVIEW_REQUESTED stage=rough-mockups`
+   and set the stage `[R]`, then record `REVIEW_VERDICT stage=rough-mockups verdict=READY`
+   or `verdict=NOT-READY`. The review is independent: do not review your own
+   artifacts. The review class is advisory, so show a NOT-READY verdict at the
+   gate. Stop after `reviewer_max_iterations: 2`.
 8. Learnings: follow `references/protocol/learnings.md` before the gate.
-9. Gate: record `GATE_PRESENTED stage=rough-mockups`, run `human-turn`, show the
-   completion message, and end your turn. On approval, record `GATE_APPROVED`,
-   mark `[x]`, and run `audit STAGE_COMPLETED stage=rough-mockups`. On a request
-   for changes, record `GATE_REJECTED` and revise under `references/protocol/governance.md`.
+9. Gate: record `GATE_PRESENTED stage=rough-mockups` and set the stage `[?]`,
+   show the completion message, and end your turn. When the person replies,
+   record their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive.
+   On approval, record `GATE_APPROVED stage=rough-mockups`, mark `[x]`, and run
+   `audit STAGE_COMPLETED stage=rough-mockups`. On a request for changes, record
+   `GATE_REJECTED stage=rough-mockups`, set the stage back to `[-]`, and revise under
+   `references/protocol/governance.md`.
 
 ## Artifacts
 
@@ -125,7 +135,8 @@ Write in the person's language. Keep protocol tokens in English.
   for each artifact, with the headings listed under `required_sections` in this file's frontmatter.
 - `python3 <skill>/scripts/aidlc.py sensor upstream-coverage <artifact> --upstream <file> ...`:
   upstream files are the intent statement, the scope document and the intent backlog.
-  Every upstream ID must be cited.
+  Every FR, NFR, US, UC or UNIT ID defined upstream must be cited; the check
+  passes trivially when the upstream files define none.
 
 ## Learn
 

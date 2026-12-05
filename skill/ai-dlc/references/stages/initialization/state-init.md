@@ -51,8 +51,9 @@ Always, after workspace-detection. It has no approval gate and no skip rule.
 
 ## Steps
 
-1. Record the start: run `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=state-init`,
-   set `Active stage` to `initializing state`, and mark the stage `[-]`.
+1. Record the start: run `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=state-init`
+   and set `Active stage` to `initializing state`. Stage Progress is written in
+   step 3, so this stage's start is recorded in audit only.
 2. Persist the request text. Write the exact text the person gave, with outer
    whitespace trimmed, as one JSON string into
    `<intent>/project-description.json`. Use JSON string escaping, never raw
@@ -62,15 +63,14 @@ Always, after workspace-detection. It has no approval gate and no skip rule.
 3. Populate the state file from the template. Keep `Label` and `Created`, and
    fill in these sections:
    - `Project Information`: `Project Type` and `Project Type Source` from
-     workspace-detection, and the start time from
+     workspace-detection, the stack lines (languages, frameworks, build system,
+     test infrastructure) from workspace-detection, and the start time from
      `python3 <skill>/scripts/aidlc.py now`.
-   - `Workspace State`: languages, frameworks, build system and test
-     infrastructure from workspace-detection.
    - `Scope Configuration`: `Scope` and `Depth`.
    - `Stage Progress`: one line per stage the scope lists, as `- [ ] <slug>`.
      Read the scope's column in `python3 <skill>/scripts/aidlc.py table`. Mark
-     `workspace-scaffold`, `workspace-detection` and `state-init` as `[x]`,
-     `[x]`, `[-]`.
+     `workspace-scaffold` and `workspace-detection` as `[x]`, and `state-init`
+     as `[-]`; it becomes `[x]` in step 6.
    - `Runtime State`: `Active phase` and `Active stage`, the first working stage
      set in step 4.
    - `Current Status`: `initialized`.

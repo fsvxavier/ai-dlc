@@ -26,7 +26,7 @@ scopes:
   - express
   - lean
 inputs: none (scans filesystem)
-outputs: workspace classification (greenfield or brownfield) and technology stack, recorded in aidlc-state.md
+outputs: workspace classification (greenfield or brownfield) and technology stack, recorded under Project Information in aidlc-state.md
 ---
 
 # Workspace Detection
@@ -46,9 +46,10 @@ Always, after workspace-scaffold. It has no approval gate and no skip rule.
 
 ## Steps
 
-1. Record the start: run `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=workspace-detection`,
-   set `Active stage` to `detecting workspace` in `aidlc-state.md`, and mark
-   the stage `[-]` in Stage Progress.
+1. Record the start: run `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=workspace-detection`
+   and set `Active stage` to `detecting workspace` in `aidlc-state.md`. Stage
+   Progress does not exist yet, so the marking is recorded in audit only;
+   state-init writes the stage lines.
 2. Scan the workspace. Look at top-level files and the known source directories
    (`src/`, `app/`, `lib/`, `pages/`, `components/`, `tests/`). Skip these:
    - tool install directories (`.claude/`, `.kiro/`, `.codex/`, `.opencode/`, `.cursor/`) and any
@@ -101,7 +102,8 @@ Always, after workspace-scaffold. It has no approval gate and no skip rule.
      person once whether it is brownfield or greenfield, using a questions file
      under `references/protocol/questions.md`. Record the answer as theirs.
 5. Identify the technology stack from the scan and record it under
-   `Workspace State` in `aidlc-state.md`:
+   `Project Information` in `aidlc-state.md`, as lines beside `Project Type`
+   and `Project Type Source`:
    - **Existing Code**: Yes or No,
    - **Programming Languages**: primary and secondary,
    - **Frameworks**: web frameworks, libraries, UI toolkits,
@@ -120,17 +122,17 @@ Always, after workspace-scaffold. It has no approval gate and no skip rule.
    the person verbatim: run `git submodule update --init --recursive` before
    reverse engineering, since that stage needs the code on disk. Do not run the
    command yourself. This is advisory and does not stop the stage.
-7. Record the result: mark the stage `[x]` in `aidlc-state.md`, then run
-   `python3 <skill>/scripts/aidlc.py audit STAGE_COMPLETED stage=workspace-detection project_type=<type>`.
-   The stack summary stays in the state file.
+7. Record the result: run `python3 <skill>/scripts/aidlc.py audit STAGE_COMPLETED stage=workspace-detection project_type=<type>`.
+   The stack summary stays in the state file. As in step 1, this stage's
+   `[x]` mark is written by state-init when it populates Stage Progress.
 8. Continue automatically to state-init. Do not wait for the person.
 
 ## Artifacts
 
-No separate document. The result lives in `aidlc-state.md`:
+No separate document. The result lives in `aidlc-state.md`, under `Project Information`:
 
-- `Project Information`: `Project Type`, `Project Type Source` (`workspace scan` or `you`),
-- `Workspace State`: existing code, languages, frameworks, build system, test
+- `Project Type` and `Project Type Source` (`workspace scan` or `you`),
+- the stack lines: existing code, languages, frameworks, build system, test
   infrastructure, project structure, workspace root, reverse-engineering need,
   and any nested roots.
 

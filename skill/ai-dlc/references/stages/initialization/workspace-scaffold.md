@@ -3,7 +3,7 @@ slug: workspace-scaffold
 phase: initialization
 order: "0.1"
 execution: ALWAYS
-condition: Ensure-exists the per-intent record and in-scope phase dirs, idempotent (creates on demand, skips existing)
+condition: Creates the intent record through init and checks the phase folders; an existing intent is reused
 lead_agent: conductor
 support_agents: []
 mode: inline
@@ -25,14 +25,13 @@ scopes:
   - express
   - lean
 inputs: none (first stage after session start)
-outputs: the per-intent record tree (one dir per in-scope phase + verification dir) and the space-level knowledge/ and codekb/ dirs
+outputs: the per-intent record (aidlc-state.md, audit.md, memory.md and the ideation, inception, construction, operation and verification folders) and the space-level memory, knowledge and codekb folders
 ---
 
 # Workspace Scaffold
 
-Ensure the intent record and the directories the scope needs exist. Creates
-missing directories and skips existing ones, so running it twice is harmless.
-Produces no document.
+Create the intent record through `init` and confirm the folders it makes. An
+existing intent is reused. Produces no document.
 
 ## When it runs
 
@@ -49,38 +48,45 @@ approval gate and no skip rule.
 1. Create the intent record if it does not exist yet:
    `python3 <skill>/scripts/aidlc.py init --label "<label>" --scope <scope> --space <space>`.
    It prints the intent folder `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/`
-   and points the active-space and active-intent cursors at it. If the intent
-   already exists, use that folder and do not create a second one.
-2. Record the start: run `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=workspace-scaffold`
-   and set the stage to `[-]` in progress in `aidlc-state.md` (Stage Progress).
-3. Ensure the space-level directories exist (created on demand, never seeded
-   with README files):
-   - `aidlc/spaces/<space>/codekb/`, the shared store that brownfield
-     reverse engineering fills later. Repository folders inside it appear only
-     when that stage writes to them.
-   - `aidlc/spaces/<space>/knowledge/`, free-form team domain knowledge. Create
-     it empty; the team adds files over time.
-4. Ensure the phase directories inside the intent folder exist, one per phase
-   the scope runs: `initialization/`, and each of `ideation/`, `inception/`,
-   `construction/`, `operation/` that holds at least one stage the scope
-   executes. Always create `verification/`. A phase the scope excludes gets no
-   directory. Do not create per-stage folders here; a stage creates its own
-   folder when it first writes an artifact.
+   and points the active-space and active-intent cursors at it. If `init`
+   reports that the intent already exists, use that folder and do not try to
+   create a second one.
+2. Record the start: run `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=workspace-scaffold`.
+   Stage Progress does not exist yet, so the marking is recorded in audit only;
+   state-init writes the stage lines.
+3. Verify the space-level directories that `init` created:
+   - `aidlc/spaces/<space>/codekb/`, the shared store that brownfield reverse
+     engineering fills later. Repository folders inside it appear only when
+     that stage writes to them.
+   - `aidlc/spaces/<space>/knowledge/`, free-form team domain knowledge. It
+     stays empty until the team adds files.
+   - `aidlc/spaces/<space>/memory/`, the guardrail folder (`org.md`, `team.md`,
+     `project.md`).
+   Never seed these folders with README files.
+4. Verify the intent layout that `init` created. It creates `ideation/`,
+   `inception/`, `construction/`, `operation/` and `verification/` under the
+   intent folder, plus `aidlc-state.md`, `audit.md` and `memory.md`. `init`
+   does not create `initialization/`: initialization stages write no artifacts
+   folder. Phase folders the scope excludes stay empty; do not delete them. Do
+   not create per-stage folders here; a stage creates its own folder when it
+   first writes an artifact.
 5. Confirm in one plain line that the workspace is ready and name the intent
    folder the person's work will live in. Do not print the directory tree.
-6. Mark the stage `[x]` in `aidlc-state.md` and record the end:
-   `python3 <skill>/scripts/aidlc.py audit STAGE_COMPLETED stage=workspace-scaffold`.
+6. Record the end: `python3 <skill>/scripts/aidlc.py audit STAGE_COMPLETED stage=workspace-scaffold`.
+   As in step 2, this is recorded in audit only; state-init marks the stage
+   `[x]` when it writes Stage Progress.
 7. Continue automatically to workspace-detection. Do not wait for the person.
 
 ## Artifacts
 
-None. The stage writes directories and the state line only. The intent folder
-layout is:
+None. The stage creates the intent folder through `init` and records its
+progress in the audit log. The intent folder layout is:
 
 - `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/aidlc-state.md`
 - `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/audit.md`
 - `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/memory.md`
-- `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/<phase>/` (in-scope phases)
+- `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/ideation/`, `inception/`,
+  `construction/`, `operation/` and `verification/` (folders)
 
 Application code never goes under `aidlc/`.
 

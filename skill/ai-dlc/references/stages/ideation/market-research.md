@@ -65,13 +65,16 @@ fixes and refactors: record `[S]` for the stage in `aidlc-state.md` and audit
    - What market size or addressable audience are we targeting?
 
    Format each question as set out in `references/protocol/questions.md`:
-   lettered options, `X) Other` last, a `(Recommended)` marker on at most one
-   option, and one blank `[Answer]:` line. Ask in the file, not in the chat. Run
-   `python3 <skill>/scripts/aidlc.py human-turn` and end your turn to wait.
+   lettered options, `X) Other` last, a `(Recommended)` marker on one option, and
+   one blank `[Answer]:` line. Ask in the file, not in the chat. End your turn
+   and wait. When the person replies, record their words verbatim at the start
+   of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
+   (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
 4. Collect the answers with `python3 <skill>/scripts/aidlc.py answers ideation/market-research-questions.md`.
-   It exits 1 while any answer is empty. Accept an answer for each question
-   only, never a blanket reply. Run ambiguity and contradiction analysis and add
-   follow-up questions where needed.
+   It exits 1 while any answer is empty. Accept an answer for each question. A
+   blanket reply such as "go with the recommended" counts as an answer for the
+   current stage's questions only and never carries to later stages. Run
+   ambiguity and contradiction analysis and add follow-up questions where needed.
 5. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the confirmed answers and wait. Record it with
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=market-research`.
@@ -86,10 +89,15 @@ fixes and refactors: record `[S]` for the stage in `aidlc-state.md` and audit
 7. Sensors: run the sensors under `## Sensors` on each artifact and fix every finding.
 8. Reviewer: no reviewer is declared for this stage, so skip this step.
 9. Learnings: follow `references/protocol/learnings.md` before the gate.
-10. Gate: record `GATE_PRESENTED stage=market-research`, run `human-turn`, show the
-    completion message, and end your turn. On approval, record `GATE_APPROVED`,
-    mark `[x]`, and run `audit STAGE_COMPLETED stage=market-research`. On a request
-    for changes, record `GATE_REJECTED` and revise under `references/protocol/governance.md`.
+10. Gate: record `GATE_PRESENTED stage=market-research` and set the stage `[?]`,
+    show the completion message, and end your turn. When the person replies,
+    record their words verbatim at the start of your next turn:
+    `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+    hook already recorded it). Never record a HUMAN_TURN you did not receive.
+    On approval, record `GATE_APPROVED stage=market-research`, mark `[x]`, and run
+    `audit STAGE_COMPLETED stage=market-research`. On a request for changes, record
+    `GATE_REJECTED stage=market-research`, set the stage back to `[-]`, and revise under
+    `references/protocol/governance.md`.
 
 ## Artifacts
 
@@ -108,7 +116,8 @@ event names, gate options) in English.
 - `python3 <skill>/scripts/aidlc.py sensor required-sections <artifact> --sections <headings>`
   for each artifact, with the headings listed under `required_sections` in this file's frontmatter.
 - `python3 <skill>/scripts/aidlc.py sensor upstream-coverage <artifact> --upstream ideation/intent-capture/intent-statement.md`
-  for each artifact: every ID the intent statement defines must be cited.
+  for each artifact: every FR, NFR, US, UC or UNIT ID the intent statement
+  defines must be cited. It passes trivially when the upstream file defines none.
 
 ## Learn
 

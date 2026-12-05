@@ -76,11 +76,15 @@ risk: record `[S]` and audit `STAGE_SKIPPED stage=feasibility`.
    - Which cloud platforms and services are in use? Ask for names and roles only. Never ask for, or record, account identifiers.
 
    Format each question as set out in `references/protocol/questions.md`.
-   Ask in the file, not in the chat. Run `python3 <skill>/scripts/aidlc.py human-turn`
-   and end your turn to wait.
+   Ask in the file, not in the chat. End your turn and wait. When the person
+   replies, record their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers ideation/feasibility-questions.md`.
-   It exits 1 while any answer is empty. Accept an answer for each question only.
-   Run ambiguity and contradiction analysis.
+   It exits 1 while any answer is empty. Accept an answer for each question. A
+   blanket reply such as "go with the recommended" counts as an answer for the
+   current stage's questions only and never carries to later stages. Run
+   ambiguity and contradiction analysis.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary and wait. Record it with
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=feasibility`.
@@ -99,10 +103,15 @@ risk: record `[S]` and audit `STAGE_SKIPPED stage=feasibility`.
 6. Sensors: run the sensors under `## Sensors` on each artifact and fix every finding.
 7. Reviewer: no reviewer is declared for this stage, so skip this step.
 8. Learnings: follow `references/protocol/learnings.md` before the gate.
-9. Gate: record `GATE_PRESENTED stage=feasibility`, run `human-turn`, show the
-   completion message, and end your turn. On approval, record `GATE_APPROVED`,
-   mark `[x]`, and run `audit STAGE_COMPLETED stage=feasibility`. On a request for
-   changes, record `GATE_REJECTED` and revise under `references/protocol/governance.md`.
+9. Gate: record `GATE_PRESENTED stage=feasibility` and set the stage `[?]`, show
+   the completion message, and end your turn. When the person replies, record
+   their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive.
+   On approval, record `GATE_APPROVED stage=feasibility`, mark `[x]`, and run
+   `audit STAGE_COMPLETED stage=feasibility`. On a request for changes, record
+   `GATE_REJECTED stage=feasibility`, set the stage back to `[-]`, and revise under
+   `references/protocol/governance.md`.
 
 ## Artifacts
 
@@ -123,7 +132,8 @@ Write in the person's language. Keep protocol tokens in English.
   upstream files are `ideation/intent-capture/intent-statement.md` plus, when
   market research ran, `competitive-analysis.md`, `market-trends.md` and
   `build-vs-buy.md` from `ideation/market-research/`. Pass only files that
-  exist. Every upstream ID must be cited.
+  exist. Every FR, NFR, US, UC or UNIT ID defined upstream must be cited; the
+  check passes trivially when the upstream files define none.
 
 ## Learn
 

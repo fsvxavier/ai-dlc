@@ -73,7 +73,7 @@ Read every Ideation artifact that exists:
 - `ideation/scope-definition/scope-document.md` and `intent-backlog.md`.
 - `ideation/team-formation/` artifacts, when they exist.
 - `ideation/rough-mockups/` artifacts, when they exist.
-- `audit.md`: the `DECISION_RECORDED` and `GATE_APPROVED` entries for the decision log.
+- `audit.md`: the `DECISION_RECORDED` and `GATE_APPROVED stage=<slug>` entries for the decision log.
 
 ## Steps
 
@@ -89,11 +89,15 @@ Read every Ideation artifact that exists:
    - Are the mobs staffed and scheduled?
 
    Format each question as set out in `references/protocol/questions.md`.
-   Ask in the file, not in the chat. Run `python3 <skill>/scripts/aidlc.py human-turn`
-   and end your turn to wait.
+   Ask in the file, not in the chat. End your turn and wait. When the person
+   replies, record their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers ideation/approval-handoff-questions.md`.
-   It exits 1 while any answer is empty. Accept an answer for each question only.
-   Any answer that says a stakeholder does not agree goes back to the stage that owns it.
+   It exits 1 while any answer is empty. Accept an answer for each question. A
+   blanket reply such as "go with the recommended" counts as an answer for the
+   current stage's questions only and never carries to later stages. Any answer
+   that says a stakeholder does not agree goes back to the stage that owns it.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary and wait. Record it with
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=approval-handoff`.
@@ -113,11 +117,16 @@ Read every Ideation artifact that exists:
 7. Sensors: run the sensors under `## Sensors` on each artifact and fix every finding.
 8. Reviewer: no reviewer is declared for this stage, so skip this step.
 9. Learnings: follow `references/protocol/learnings.md` before the gate.
-10. Gate: record `GATE_PRESENTED stage=approval-handoff`, run `human-turn`, show the
-    completion message, and end your turn. Approval moves the intent on to the
-    next stage named in `aidlc-state.md`. On approval, record `GATE_APPROVED`, mark
-    `[x]`, and run `audit STAGE_COMPLETED stage=approval-handoff`. On a request for
-    changes, record `GATE_REJECTED` and revise under `references/protocol/governance.md`.
+10. Gate: record `GATE_PRESENTED stage=approval-handoff` and set the stage `[?]`,
+    show the completion message, and end your turn. When the person replies,
+    record their words verbatim at the start of your next turn:
+    `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+    hook already recorded it). Never record a HUMAN_TURN you did not receive.
+    Approval moves the intent on to the next stage named in `aidlc-state.md`.
+    On approval, record `GATE_APPROVED stage=approval-handoff`, mark `[x]`, and run
+    `audit STAGE_COMPLETED stage=approval-handoff`. On a request for changes, record
+    `GATE_REJECTED stage=approval-handoff`, set the stage back to `[-]`, and revise under
+    `references/protocol/governance.md`.
 
 ## Artifacts
 
@@ -138,7 +147,8 @@ Write in the person's language. Keep protocol tokens in English.
   upstream files are every Ideation artifact that exists (intent statement,
   stakeholder map, scope document, intent backlog, competitive analysis,
   feasibility assessment, constraint register, team assessment, wireframes).
-  Every upstream ID must be cited.
+  Every FR, NFR, US, UC or UNIT ID defined upstream must be cited; the check
+  passes trivially when the upstream files define none.
 
 ## Learn
 

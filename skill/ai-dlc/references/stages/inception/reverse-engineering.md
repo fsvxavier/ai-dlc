@@ -76,9 +76,10 @@ current may be reused by the person's choice; any other store is rescanned.
 - The existing knowledge base at `aidlc/spaces/<space>/codekb/<repo>/`, when present.
 - Guardrails from `aidlc/spaces/<space>/memory/{org,team,project}.md`, if they exist.
 
-`<repo>` is the project folder name. When the person names several
+`<repo>` is the project folder name, and `<repo path>` is that repository's path on
+disk (the project folder itself for a single repository). When the person names several
 repositories for this intent, run Steps 2 to 6 once per repository, each in its
-own `codekb/<repo>/` folder.
+own `codekb/<repo>/` folder, with that repository's `<repo path>`.
 
 ## Steps
 
@@ -87,9 +88,9 @@ own `codekb/<repo>/` folder.
    the project type in `aidlc-state.md`. Greenfield: skip as described above.
 2. Freshness check. Look for `aidlc/spaces/<space>/codekb/<repo>/snapshot.json`.
    - Missing: no store exists (NO_STORE). Go to Step 3 with no question.
-   - Present: run `python3 <skill>/scripts/aidlc.py codekb diff --repo . --snapshot aidlc/spaces/<space>/codekb/<repo>/snapshot.json`.
-     Ignore any path under `aidlc/`, which is the workspace's own file set, not source.
-     No remaining path means CURRENT. Any remaining path means STALE.
+   - Present: run `python3 <skill>/scripts/aidlc.py codekb diff --repo <repo path> --snapshot aidlc/spaces/<space>/codekb/<repo>/snapshot.json`.
+     It prints three lines, `added:`, `removed:` and `changed:`, and `none` means
+     an empty list. All three `none` means CURRENT. Any path in any list means STALE.
    - CURRENT and the store's `Scope of Analysis` covers this intent's area: ask
      reuse, full rescan or focused scan.
    - Otherwise (STALE, or CURRENT with coverage that does not fit): ask full
@@ -101,12 +102,12 @@ own `codekb/<repo>/` folder.
      and wait. When the person replies, record their words verbatim at the start
      of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
      (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
-   - Record the choice: `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=reverse-engineering question-kind=codekb-scope decision=<reuse|full|focused>`.
+   - Record the choice: `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=reverse-engineering question_kind=codekb-scope decision=<reuse|full|focused>`.
    - On reuse: audit `STAGE_SKIPPED stage=reverse-engineering reason=codekb-reuse`,
      set the stage `[S]`, tell the person the store is unchanged, and stop.
      Do not open a gate.
 3. Snapshot the source before any scan: run
-   `python3 <skill>/scripts/aidlc.py codekb snapshot --repo . --out <intent>/inception/reverse-engineering/snapshot.json`.
+   `python3 <skill>/scripts/aidlc.py codekb snapshot --repo <repo path> --out <intent>/inception/reverse-engineering/snapshot.json`.
    Synthesis and publication use this snapshot; the stored copy becomes the next run's freshness baseline.
 4. Developer pass: scan the code. Read the files with the file tools, one folder
    at a time. For the whole repository (full scan) or the area the intent names
@@ -198,8 +199,10 @@ event names, `## Scope of Analysis` fields and the gate options.
   for each of the nine artifacts, with the headings listed under `required_sections`
   in this file's frontmatter. Run it on the staged copies before publishing.
 - `upstream-coverage`: no upstream artifacts exist for this stage, so nothing is run.
-- Freshness: `python3 <skill>/scripts/aidlc.py codekb diff --repo . --snapshot <snapshot>`
-  is the check the next run performs; confirm it prints nothing right after publishing.
+- Freshness: `python3 <skill>/scripts/aidlc.py codekb diff --repo <repo path> --snapshot <snapshot>`
+  is the check the next run performs. Right after publishing, confirm it prints
+  `added: none`, `removed: none` and `changed: none`. Its exit code is 0 in every
+  case, so read the three lines.
 
 ## Learn
 

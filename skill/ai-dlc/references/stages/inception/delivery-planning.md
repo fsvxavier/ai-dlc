@@ -116,13 +116,18 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/delivery-planning-questions.md`.
    It exits 1 while any answer is empty. Analyse for vague language and
-   contradictions, and add follow-up questions. Then check the chosen Bolt
+   contradictions. For each one, add a follow-up `## Question N` to the same file,
+   end your turn and wait, and record the reply verbatim at the start of your next
+   turn (`human-turn --verbatim-stdin`, as in Step 2). Then check the chosen Bolt
    sequence against the dependency edges: every Bolt must follow the units it
    depends on. Flag any deviation from the topological order and justify it in the rationale.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
    consolidated summary of the sequence, the team allocation and the open
-   dependencies, then wait. Record it with
-   `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=delivery-planning`.
+   dependencies. End your turn and wait. When the person replies, record their
+   words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive. On
+   confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=delivery-planning`.
    Follow `references/protocol/summary.md`.
 5. Generate four artifacts in `inception/delivery-planning/`. Each file stands alone:
    a reader may open `team-allocation.md` without having read `bolt-plan.md`, so
@@ -141,10 +146,16 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
    test runner, type checker or build command the project already uses). It must
    run every test level the team's testing practice requires and the coverage
    check. Ask the person to approve it, in `inception/delivery-planning-questions.md`
-   as a `## Question N` with the options `A) Approve this command` and `B) Choose another command`,
-   with the command in one line. Wait for the answer. Only when approved, write the
-   command under `## Verification Command` in `bolt-plan.md`; the first checkpoint
-   reuses it.
+   as a `## Question N` with the options `A) Approve this command (Recommended)`,
+   `B) Choose another command` and `X) Other (please specify)`, with the command in
+   one line and a blank `[Answer]:`. End your turn and wait. When the person replies,
+   record their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive. Then run
+   `python3 <skill>/scripts/aidlc.py answers inception/delivery-planning-questions.md`
+   and record the decision with `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=delivery-planning question_kind=verification-command decision=<approve|revise|defer>`.
+   Only when approved, write the command under `## Verification Command` in
+   `bolt-plan.md`; the first checkpoint reuses it.
 
    When a required test level cannot run on this machine (no container runtime,
    no running service), say so in the question and name the tests the command will
@@ -152,14 +163,14 @@ Where team practices are missing, use the defaults in `aidlc/spaces/<space>/memo
    Never write a placeholder command. When no runnable check exists yet, the
    person may defer: leave the section with `Deferred: the first checkpoint asks before verification.`
    Deferral is not approval.
-7. Phase boundary verification. Read each of these files that exists:
-   `inception/user-stories/traceability.json`, `inception/domain-design/traceability.json`
-   and `inception/units-generation/traceability.json`. Contract design has no
-   traceability file. Confirm there is no `GAP` row, no target that names a
-   missing ID, and no upstream ID missing from its coverage list. Write
+7. Phase boundary verification. Run
+   `python3 <skill>/scripts/aidlc.py sensor traceability inception/traceability.json`.
+   PASS means zero findings: no `GAP`, no `ORPHAN`. Write
    `inception/verification/phase-check-inception.md` with a `Verdict: PASS` or
-   `Verdict: FAIL` line at the top, and a table of the findings. On FAIL, stop: do not
-   open the gate. Name the owning stage that must be revisited.
+   `Verdict: FAIL` line at the top, and a table with one row per finding. On FAIL,
+   stop: do not open the gate. Name the owning stage for each finding: `ORPHAN:US-`
+   and `GAP:FR-` or `GAP:NFR-` are for user-stories; `GAP:US-`, `ORPHAN:UNIT-` and
+   unit links are for units-generation.
 8. Sensors: run the sensors under `## Sensors` and fix every finding.
 9. Reviewer: none declared for this stage.
 10. Learnings: follow `references/protocol/learnings.md` before the gate.
@@ -183,6 +194,7 @@ All paths are relative to the intent folder:
 - `inception/delivery-planning/external-dependency-map.md`
 - `inception/delivery-planning-questions.md` (questions, answers, the verification command question)
 - `inception/verification/phase-check-inception.md` (the phase-boundary record)
+- Read, not written: `inception/traceability.json` (the shared traceability file)
 
 Write in the person's language. Keep protocol tokens in English: `UNIT-` IDs, the
 Bolt and Batch terms, the verdict line, the gate options and event names.
@@ -194,7 +206,7 @@ Bolt and Batch terms, the verdict line, the gate options and event names.
 - `python3 <skill>/scripts/aidlc.py sensor upstream-coverage inception/delivery-planning/bolt-plan.md --upstream inception/units-generation/unit-of-work.md inception/units-generation/unit-of-work-dependency.md`:
   every `UNIT-` ID defined in the unit files must be cited in the Bolt sequence.
   The requirements, stories and components are not passed here: each Bolt cites its units, and the phase check covers the traced IDs.
-- The phase-boundary check in Step 7 is read by hand.
+- The phase-boundary check in Step 7 is the traceability sensor on the shared file, zero findings for PASS.
 
 ## Learn
 

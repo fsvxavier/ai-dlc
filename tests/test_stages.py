@@ -71,7 +71,7 @@ BLOCK_SCALAR = re.compile(r"^\s*[A-Za-z_][\w-]*\s*:\s*[>|][-+]?\s*$")
 
 
 def _group_files():
-    """Map (phase, slug) -> path for every stage file in the two groups."""
+    """Map (phase, slug) -> path for every stage file in the three groups."""
     found = {}
     for phase in EXPECTED_ORDER:
         for path in sorted((STAGES_DIR / phase).glob("*.md")):
@@ -223,6 +223,80 @@ class TestStageBodies(unittest.TestCase):
                 self.assertEqual(path, f"{phase}/{slug}-questions.md", msg=slug)
             if phase == "ideation":
                 self.assertTrue(paths, msg=f"{slug}: no questions file named")
+
+
+AUDIT_CALL = re.compile(r"aidlc\.py audit ([A-Z_]+)([^`\n]*)")
+TRACE_FILE = re.compile(r"[\w./-]*traceability\.json")
+STEP_ITEM = re.compile(r"^\d+\. ", re.MULTILINE)
+WAIT_WORD = re.compile(r"\bwait\b", re.IGNORECASE)
+AUDIT_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _steps(body: str):
+    """Each numbered item of the Steps section, as its own text."""
+    section = body[_heading_at(body, "Steps"):_heading_at(body, "Artifacts")]
+    starts = [m.start() for m in STEP_ITEM.finditer(section)]
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(section)
+        yield section[start:end]
+
+
+class TestInceptionStageRules(unittest.TestCase):
+    """Protocol rules the inception stages must follow (task 9 review fixes)."""
+
+    def setUp(self):
+        self.bodies = {}
+        self.fm = {}
+        for key, path in _group_files().items():
+            if key[0] != "inception":
+                continue
+            text = path.read_text(encoding="utf-8")
+            self.bodies[key[1]] = _body(text)
+            self.fm[key[1]] = aidlc.parse_frontmatter(text)
+
+    def test_audit_keys_match_the_script_pattern(self):
+        for slug, body in self.bodies.items():
+            for match in AUDIT_CALL.finditer(body):
+                for token in match.group(2).split():
+                    if "=" in token:
+                        key = token.split("=", 1)[0]
+                        self.assertRegex(key, AUDIT_KEY, msg=f"{slug}: audit key {key!r}")
+
+    def test_traceability_is_one_shared_file(self):
+        for slug, body in self.bodies.items():
+            for token in TRACE_FILE.findall(body):
+                self.assertEqual(token, "inception/traceability.json", msg=slug)
+
+    def test_every_wait_step_records_the_reply(self):
+        for slug, body in self.bodies.items():
+            for step in _steps(body):
+                if WAIT_WORD.search(step):
+                    self.assertIn("human-turn --verbatim-stdin", step,
+                                  msg=f"{slug}: wait without verbatim record: {step[:80]!r}")
+
+    def test_no_repo_dot_in_codekb_commands(self):
+        for slug, body in self.bodies.items():
+            self.assertNotIn("--repo .", body, msg=slug)
+
+    def test_stage_skipped_always_carries_reason(self):
+        for slug, body in self.bodies.items():
+            for match in re.finditer(r"STAGE_SKIPPED stage=[\w-]+", body):
+                self.assertTrue(body[match.end():].startswith(" reason="),
+                                msg=f"{slug}: {match.group(0)} without reason=")
+
+    def test_summary_confirmation_is_recorded_when_declared(self):
+        for slug, fm in self.fm.items():
+            if fm.get("summary_confirmation") == "required":
+                self.assertIn(f"SUMMARY_CONFIRMATION_RECORDED stage={slug}", self.bodies[slug],
+                              msg=slug)
+
+    def test_plan_and_verification_questions_offer_other_and_recommended(self):
+        for slug in ("units-generation", "delivery-planning"):
+            self.assertIn("X) Other", self.bodies[slug], msg=slug)
+            self.assertIn("(Recommended)", self.bodies[slug], msg=slug)
+
+    def test_no_stale_codekb_aidlc_note(self):
+        self.assertNotIn("Ignore any path under", self.bodies["reverse-engineering"])
 
 
 if __name__ == "__main__":

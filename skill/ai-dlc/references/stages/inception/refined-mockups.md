@@ -9,6 +9,7 @@ lead_agent: design
 support_agents:
   - product
 mode: inline
+summary_confirmation: required
 reviewer: product-lead
 review_artifact: mockups
 reviewer_max_iterations: 2
@@ -97,8 +98,21 @@ content of a missing wireframe or user-flow artifact; record it as an open quest
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/refined-mockups-questions.md`.
    It exits 1 while any answer is empty. Check the design decisions against the
-   user stories and the requirements for consistency. Add follow-up questions for any conflict.
-4. Generate the artifacts in `inception/refined-mockups/`:
+   user stories and the requirements for consistency. For any conflict, add a
+   follow-up `## Question N` to the same file, end your turn and wait. When the
+   person replies, record their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive. Then
+   repeat this step until no conflict remains.
+4. Summary confirmation (declared `summary_confirmation: required`). Present a
+   consolidated summary of the screens, the interaction decisions and the
+   accessibility level chosen in Step 2. End your turn and wait. When the person
+   replies, record their words verbatim at the start of your next turn:
+   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   hook already recorded it). Never record a HUMAN_TURN you did not receive. On
+   confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=refined-mockups`.
+   Follow `references/protocol/summary.md`. Do not generate the artifacts before this confirmation.
+5. Generate the artifacts in `inception/refined-mockups/`:
    - `mockups.md`: `## Screens` with one entry per screen or command, each naming the `US-` IDs it serves, and `## Responsive Behaviour`. For an API, `## Screens` lists the API surfaces and their callers instead.
    - `interaction-spec.md`: `## Interaction Patterns` and `## Component States`, written at component level, using the format of the design component specification.
    - `design-system-mapping.md`: `## Component Mapping`, each screen element mapped to an existing component or marked as new.
@@ -106,15 +120,15 @@ content of a missing wireframe or user-flow artifact; record it as an open quest
 
    Use ASCII or Mermaid diagrams only. Every screen, control and command must
    trace to at least one `US-` ID or `FR-` ID.
-5. Sensors: run the sensors under `## Sensors` and fix every finding.
-6. Reviewer: follow `references/protocol/reviewer.md`. Record
+6. Sensors: run the sensors under `## Sensors` and fix every finding.
+7. Reviewer: follow `references/protocol/reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_REQUESTED stage=refined-mockups`
    and set the stage `[R]`. Run the review as a separate pass that reads only the
    four artifacts and `references/agents/product-lead.md`. Record
    `REVIEW_VERDICT stage=refined-mockups verdict=READY` or `verdict=NOT-READY`.
    The review is advisory. Stop after `reviewer_max_iterations: 2` revisions.
-7. Learnings: follow `references/protocol/learnings.md` before the gate.
-8. Gate: record `GATE_PRESENTED stage=refined-mockups` and set the stage `[?]`,
+8. Learnings: follow `references/protocol/learnings.md` before the gate.
+9. Gate: record `GATE_PRESENTED stage=refined-mockups` and set the stage `[?]`,
    show the completion message, and end your turn. When the person replies,
    record their words verbatim at the start of your next turn:
    `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
@@ -149,7 +163,7 @@ IDs, the section names used by sensors, event names and gate options.
 
 ## Learn
 
-Keep the learnings diary at `<intent>/memory.md`. At Step 7, apply
+Keep the learnings diary at `<intent>/memory.md`. At Step 8, apply
 `references/protocol/learnings.md`. Record a rule only when the person confirms it.
 
 ## Completion message

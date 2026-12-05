@@ -49,7 +49,7 @@ required_sections:
   unit-of-work-dependency: [Dependency Edges, Integration Points, Parallel Opportunities]
   unit-of-work-story-map: [Story Map, Cross-Cutting Concerns]
 inputs: inception/domain-design/components.md and decisions.md, inception/requirements-analysis/requirements.md, inception/user-stories/stories.md (when produced), inception/refined-mockups/mockups.md and interaction-spec.md (when produced), team-practices.md (when produced)
-outputs: inception/units-generation/unit-of-work.md, unit-of-work-dependency.md, unit-of-work-story-map.md, traceability.json (relative to the intent folder)
+outputs: inception/units-generation/unit-of-work.md, unit-of-work-dependency.md, unit-of-work-story-map.md (relative to the intent folder); the shared inception/traceability.json is updated with the unit links
 ---
 
 # Units Generation
@@ -75,47 +75,74 @@ a scope that skips one skips both.
 - `inception/refined-mockups/mockups.md` and `interaction-spec.md`, when they exist.
   Every screen, control and command they show needs a Unit that builds it.
 - `inception/practices-discovery/team-practices.md`, when it exists.
+- `inception/traceability.json`: the shared traceability file, updated in Step 5.
 
 ## Steps
 
 1. Record the start: run `python3 <skill>/scripts/aidlc.py audit STAGE_STARTED stage=units-generation`,
    set `Active stage` to `units-generation`, and mark the stage `[-]`. Read the inputs above.
+   Use the terms consistently: "Unit of Work" in the planning files; "Service" for a
+   unit that is independently deployable; "Module" for a logical grouping inside a unit.
 2. Write the decomposition questions to `inception/units-generation-questions.md`,
-   one `## Question N` each, formatted as set out in `references/protocol/questions.md`:
+   one `## Question N` each, formatted as set out in `references/protocol/questions.md`.
+   Give each question lettered options, `X) Other (please specify)` last, a
+   `(Recommended)` marker on one option, and a blank `[Answer]:`. Cover these areas:
    - unit boundaries: by service, by feature, by domain or by deployment target;
+   - story grouping, when `stories.md` exists: which stories cluster together, and why;
    - granularity: coarse or fine;
    - ordering: strict dependency order only, or parallel work where there is no dependency;
-   - integration points and contracts between units (APIs, shared data, events);
-   - deployment model: one deploy, independent deploys or a mix.
+   - dependencies and integration points: APIs, shared data, events and shared resources between units;
+   - team alignment: which team owns each unit, and the collaboration model;
+   - business domain: whether unit boundaries follow bounded contexts or business capabilities;
+   - technical considerations: scalability or deployment requirements that differ across units;
+   - deployment model: one deploy, independent deploys or a mix;
+   - code organization, greenfield with more than one unit only: the directory structure preferred.
 
-   Ask in the file, not in the chat. End your turn and wait. When the person
-   replies, record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
-   hook already recorded it). Never record a HUMAN_TURN you did not receive.
+   Ask only what the inputs leave open. When in doubt, ask: a wrong boundary costs
+   more than a question. Ask in the file, not in the chat. End your turn and wait.
+   When the person replies, record their words verbatim at the start of your next
+   turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if
+   a hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/units-generation-questions.md`.
-   It exits 1 while any answer is empty. Analyse for vague language and
-   contradictions, add follow-up questions, and resolve every one before planning.
+   It exits 1 while any answer is empty. Do not continue with partial answers.
+   Analyse every answer for:
+   - vague responses: "mix of", "somewhere between", "not sure", "depends", "maybe", "probably";
+   - undefined criteria or terms, and references to concepts never defined;
+   - contradictions between answers;
+   - missing generation detail: answers that give no usable boundary or grouping rule;
+   - answers that combine options without a decision rule.
+
+   For each one, add a follow-up `## Question N` to the same file, for example
+   "You mentioned 'mix of A and B': which criteria decide when a component goes
+   with A and when with B?". End your turn and wait, and record the reply verbatim
+   at the start of your next turn (`human-turn --verbatim-stdin`, as in Step 2).
+   Repeat this step until no ambiguity or contradiction remains. A blanket reply
+   such as "go with the recommended" answers the current questions only.
 4. Plan and summary confirmation (declared `summary_confirmation: required`).
-   Present the consolidated answers and the decomposition plan together: the
-   unit boundary strategy, the unit count, the dependency shape, and the kind of
-   each unit (`service`, `spec`, `ui`, `packaging` or `library`). Give the person
-   two choices in the questions file, `A) Approve plan` and `B) Revise plan`, with
-   a blank `[Answer]:`. Record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=units-generation question-kind=unit-plan`,
-   then end your turn and wait. When the person replies, record their words
-   verbatim at the start of your next turn (see Step 2). On `Approve plan`, record
-   `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=units-generation`
-   and continue. On `Revise plan`, revise the plan, repeat this step, and do not generate.
-5. Generate the four artifacts in `inception/units-generation/`.
+   Present the consolidated answers and the decomposition plan together, in a
+   `## Question N: Unit plan decision` entry of the questions file: the unit boundary
+   strategy, the unit count, the dependency shape, and the kind of each unit
+   (`service`, `spec`, `ui`, `packaging` or `library`). Give the person the options
+   `A) Approve plan (Recommended)`, `B) Revise plan` and `X) Other (please specify)`,
+   with a blank `[Answer]:`. End your turn and wait. When the person replies, record
+   their words verbatim at the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it), then run
+   `python3 <skill>/scripts/aidlc.py answers inception/units-generation-questions.md`
+   and record `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=units-generation question_kind=unit-plan decision=<approve|revise>`.
+   On `approve`, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=units-generation`
+   and continue. On `revise`, revise the plan, repeat this step, and do not generate.
+5. Generate the three unit artifacts in `inception/units-generation/`, then update
+   the shared traceability file.
 
    `unit-of-work.md`, with `## Units`: a table with the columns `Unit ID`
    (`UNIT-001`, `UNIT-002` and so on), `Directory` (`unit-001-<description>`, lowercase,
    with hyphens), responsibilities, deployment model (standalone, shared or
    embedded), relative complexity (S, M, L or XL) and kind. An untagged kind gets the
    full design-artifact set, so tag every unit. Then `## Implementation Notes`:
-   constraints and notes per unit, and the likely repositories or folders each
-   Unit will change. When the first Unit must be a walking skeleton (team
-   practices say so), make it the smallest working integrated slice, and say
-   which integration path it exercises end to end.
+   constraints and notes per unit, the likely repositories or folders each Unit will
+   change, and, for greenfield with more than one unit, the code organization chosen
+   in Step 2. When the first Unit must be a walking skeleton (team practices say so),
+   make it the smallest working integrated slice, and say which integration path it
+   exercises end to end.
 
    `unit-of-work-dependency.md`, with `## Dependency Edges`. Write one bullet per
    unit, outside any code fence, so the check can read it:
@@ -139,31 +166,31 @@ a scope that skips one skips both.
    say so. A story that only library, spec or packaging units serve also needs a
    `Reached through` answer: `existing: <where>` when the product already has the
    place, or `interface` when the caller is a developer or another system. A story
-   that no unit builds, because Operation handles it, gets `none` in its units cell.
-   `## Cross-Cutting Concerns` lists concerns that span units.
+   that no unit builds, because Operation handles it, gets `none` in its units cell,
+   with the reason. `## Cross-Cutting Concerns` lists concerns that span units.
 
-   `traceability.json`: every `US-` ID (or `FR-` ID when there are no stories) in
-   `upstream_ids`, each with one row. `OK` with `target` naming one `UNIT-` ID that
-   also appears on that ID's row in the story map; `Deferred` with the place it is
-   handled in `target` (for a story handled in Operation); `N/A` with a
-   justification; or `GAP`.
+   Validation before the traceability update: every story (or every `FR-` ID when
+   there are no stories) is assigned to a unit or marked `none` with its reason;
+   every component from domain design is inside a unit; no two components that
+   `decisions.md` keeps separately deployable share a unit; every unit has a kind;
+   the dependency graph is acyclic.
 
-   ```json
-   {
-     "stage": "units-generation",
-     "upstream_ids": ["US-001", "US-002"],
-     "coverage": [
-       { "id": "US-001", "status": "OK", "target": "UNIT-001" },
-       { "id": "US-002", "status": "GAP" }
-     ]
-   }
-   ```
+   Traceability: update the shared `inception/traceability.json`.
+   - Add one `{ "id": "UNIT-00N" }` entry under `units` for each unit in `unit-of-work.md`.
+   - Set each story's `units` links from the story map: the `UNIT-` IDs on that story's row.
+   - When user-stories was skipped (the file has no `stories` entries), set each
+     requirement's `units` links from the story map's `FR-` rows instead.
+   - A story that no unit builds because Operation handles it is removed from
+     `stories`, its links are removed, and its story-map row keeps `none` with the reason.
+
+   Then run `python3 <skill>/scripts/aidlc.py sensor traceability inception/traceability.json`
+   and fix every finding until it reports none.
 
 6. Sensors: run the sensors under `## Sensors` and fix every finding before the review.
 7. Reviewer: follow `references/protocol/reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_REQUESTED stage=units-generation`
    and set the stage `[R]`. Run the review as a separate pass that reads the three
-   unit artifacts, the traceability file and `references/agents/architecture-reviewer.md`.
+   unit artifacts, the shared traceability file and `references/agents/architecture-reviewer.md`.
    Record `REVIEW_VERDICT stage=units-generation verdict=READY` or `verdict=NOT-READY`.
    The review is advisory. Stop after `reviewer_max_iterations: 2` revisions.
 8. Learnings: follow `references/protocol/learnings.md` before the gate.
@@ -184,8 +211,8 @@ All paths are relative to the intent folder:
 - `inception/units-generation/unit-of-work.md`
 - `inception/units-generation/unit-of-work-dependency.md`
 - `inception/units-generation/unit-of-work-story-map.md`
-- `inception/units-generation/traceability.json`
-- `inception/units-generation-questions.md` (questions, plan decision, answers)
+- `inception/traceability.json` (shared; the unit links are added here)
+- `inception/units-generation-questions.md` (questions, analysis, the plan decision, answers)
 
 Write in the person's language. Keep protocol tokens in English: `UNIT-` IDs,
 `depends_on`, the kinds, the coverage statuses and the gate options.
@@ -201,9 +228,8 @@ Write in the person's language. Keep protocol tokens in English: `UNIT-` IDs,
   when `stories.md` exists, `<upstream>` is that file, and every `US-` ID it defines
   must be cited in the story map. When it does not, `<upstream>` is `requirements.md`
   and the map must cite every `FR-` ID.
-- Traceability: check `traceability.json` by hand. Every upstream ID has exactly one
-  row; no row is `GAP`; every `OK` target is a `UNIT-` ID that appears on that
-  ID's row in the story map.
+- `python3 <skill>/scripts/aidlc.py sensor traceability inception/traceability.json`:
+  zero findings are required. Every `ORPHAN` and `GAP` must be resolved in Step 5.
 
 ## Learn
 
@@ -218,7 +244,7 @@ Units generation is ready for review.
 - Units: inception/units-generation/unit-of-work.md (<count> units, with kinds)
 - Dependencies: inception/units-generation/unit-of-work-dependency.md
 - Story map: inception/units-generation/unit-of-work-story-map.md
-- Traceability: inception/units-generation/traceability.json
+- Traceability: inception/traceability.json (sensor: <zero findings>)
 - Reviewer verdict: <READY or NOT-READY, with the reason>
 
 Reply with one of:

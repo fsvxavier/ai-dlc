@@ -18,7 +18,6 @@ review_class: advisory
 produces:
   - components
   - decisions
-  - traceability
 consumes:
   - artifact: requirements
     required: true
@@ -49,7 +48,7 @@ required_sections:
   components: [Component Catalogue, Component Diagram, Component Summary, Entity Ownership, External Dependencies, Rationale]
   decisions: [Architecture Decisions]
 inputs: inception/requirements-analysis/requirements.md, inception/user-stories/stories.md (when produced), architecture.md and component-inventory.md from the code knowledge base (brownfield), team-practices.md (when produced)
-outputs: inception/domain-design/components.md, decisions.md, traceability.json (relative to the intent folder)
+outputs: inception/domain-design/components.md, decisions.md (relative to the intent folder; the shared inception/traceability.json is checked, not written)
 ---
 
 # Domain Design
@@ -87,8 +86,16 @@ change only modifies existing components: set `[S]` with
    - Entity ownership: which component owns each entity? Every entity has exactly one owner.
    - Responsibilities: what business logic does each component own?
    - Interactions: which component calls which, and in what style (synchronous, asynchronous or event)?
+   - Orchestration: which component coordinates each multi-step business workflow, and which components does it call?
+   - Dependencies: which dependencies must stay one-way, and where is coupling a concern?
    - Brownfield: how do the new components integrate with the existing ones?
    - User interface structure, when the feature has a user-facing surface.
+   - Design constraints already set by the team (from team practices or the requirements).
+
+   Give each question lettered options, `X) Other (please specify)` last, a
+   `(Recommended)` marker on one option, and a blank `[Answer]:`. Ask only what the
+   inputs leave open; when in doubt, ask. Do not ask about the deployment topology
+   or the technology stack: those belong to Units Generation and later design stages.
 
    Ask in the file, not in the chat. End your turn and wait. When the person
    replies, record their words verbatim at the start of your next turn:
@@ -96,10 +103,19 @@ change only modifies existing components: set `[S]` with
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/domain-design-questions.md`.
    It exits 1 while any answer is empty. Analyse every answer for vague language
-   and contradictions, and add follow-up questions for each one. Resolve them all before generating.
+   ("mix of", "somewhere between", "not sure", "depends", "maybe"), undefined terms,
+   contradictions, missing design detail, answers that merge options without a
+   decision rule, and assumptions the answer does not support. Name each finding
+   in the follow-up question, for example "You mentioned 'depends on complexity': how
+   do you define the complexity levels?". For each one, add a follow-up `## Question N` to the same
+   file, end your turn and wait, and record the reply verbatim at the start of your
+   next turn (`human-turn --verbatim-stdin`, as in Step 2). Resolve them all before generating.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
-   consolidated summary of the boundaries and the ownership, then wait. Record it
-   with `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=domain-design`.
+   consolidated summary of the boundaries and the ownership. End your turn and
+   wait. When the person replies, record their words verbatim at the start of your
+   next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip
+   this if a hook already recorded it). Never record a HUMAN_TURN you did not
+   receive. On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=domain-design`.
    Follow `references/protocol/summary.md`. Do not generate artifacts before this confirmation.
 5. Generate `inception/domain-design/components.md`, which carries both the
    machine-readable catalogue and the readable view:
@@ -126,25 +142,15 @@ change only modifies existing components: set `[S]` with
    Each entry has these four parts: Context, Decision, Consequences (positive and
    negative), and Alternatives Rejected. If the decomposition was obvious, one ADR
    says so explicitly.
-7. Write `inception/domain-design/traceability.json`. Its `upstream_ids` are the
-   `US-` IDs of `stories.md` when it exists, otherwise the `FR-` IDs of
-   `requirements.md`. Each ID gets one row in `coverage`: `OK` with `target` naming the
-   component that realises it, `GAP` when no component does, `Deferred` with the
-   downstream stage in `target`, or `N/A` with a justification.
-
-   ```json
-   {
-     "stage": "domain-design",
-     "upstream_ids": ["US-001", "US-002"],
-     "coverage": [
-       { "id": "US-001", "status": "OK", "target": "AuthComponent" },
-       { "id": "US-002", "status": "GAP" }
-     ]
-   }
-   ```
-
-   Target names are component names only; method- and API-level targets are pinned later.
-8. Sensors: run the sensors under `## Sensors` and fix every finding.
+7. Traceability. This stage writes no traceability file of its own. The shared
+   `inception/traceability.json` (created by requirements-analysis, filled by user-stories)
+   is checked read-only with the traceability sensor under `## Sensors`. Each
+   component realises its IDs through the `## Rationale` table, which cites them.
+   Fix every `ORPHAN` finding. `GAP:US-` findings for stories without a unit are
+   expected until units-generation; say so in the completion message. Any `GAP:FR-`
+   or `GAP:NFR-` finding means a requirement is uncovered: name it in the completion
+   message for user-stories to resolve, and do not patch the shared file here.
+8. Sensors: run the sensors under `## Sensors` and fix every finding that this stage owns.
 9. Reviewer: follow `references/protocol/reviewer.md`. Record
    `python3 <skill>/scripts/aidlc.py audit REVIEW_REQUESTED stage=domain-design`
    and set the stage `[R]`. The review is a separate pass that reads only
@@ -168,7 +174,6 @@ All paths are relative to the intent folder:
 
 - `inception/domain-design/components.md`
 - `inception/domain-design/decisions.md`
-- `inception/domain-design/traceability.json`
 - `inception/domain-design-questions.md` (questions, answers, follow-ups)
 
 Write in the person's language. Keep protocol tokens in English: component names
@@ -183,8 +188,10 @@ in the catalogue, `ADR-` numbers, the `yaml` keys, the coverage statuses and the
   `inception/requirements-analysis/requirements.md`. Every ID it defines must be cited
   in the components file. The check recognises IDs written as three digits after a
   hyphen and passes trivially when none are defined.
-- Traceability: check `traceability.json` by hand. Every upstream ID has exactly
-  one row; no row is `GAP`; every `OK` target names a component declared in `components.md`.
+- `python3 <skill>/scripts/aidlc.py sensor traceability inception/traceability.json`:
+  read-only here. Zero `ORPHAN` findings are required. `GAP:US-` findings are
+  expected until units-generation; `GAP:FR-` and `GAP:NFR-` findings are reported
+  as described in Step 7.
 - Catalogue: the well-formedness rules above, checked by reading the `yaml` block.
 
 ## Learn
@@ -199,7 +206,7 @@ Domain design is ready for review.
 
 - Components: inception/domain-design/components.md (<count> components)
 - Decisions: inception/domain-design/decisions.md
-- Traceability: inception/domain-design/traceability.json
+- Traceability: inception/traceability.json, read-only check: <findings, or none>; GAP:US- expected until units-generation
 - Key boundary decisions: <one line each>
 - Reviewer verdict: <READY or NOT-READY, with the reason>
 

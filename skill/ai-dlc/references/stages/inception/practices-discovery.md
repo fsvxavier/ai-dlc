@@ -70,7 +70,7 @@ memory so later stages follow it.
 
 Runs in every scope that includes it, and reruns for freshness. Skip only when
 the scope's plan marks it SKIP: set the stage `[S]` and audit
-`STAGE_SKIPPED stage=practices-discovery`.
+`STAGE_SKIPPED stage=practices-discovery reason=<reason>`.
 
 ## Inputs
 
@@ -138,8 +138,11 @@ the scope's plan marks it SKIP: set the stage `[S]` and audit
 
    Record the draft: `python3 <skill>/scripts/aidlc.py audit ARTIFACT_UPDATED stage=practices-discovery path=inception/practices-discovery/team-practices.md`.
 6. Summary confirmation (declared `summary_confirmation: required`). Present a
-   consolidated summary of the five practices and the rules, then wait. Record
-   it with `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=practices-discovery`.
+   consolidated summary of the five practices and the rules. End your turn and
+   wait. When the person replies, record their words verbatim at the start of your
+   next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip
+   this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
+   On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=practices-discovery`.
    Follow `references/protocol/summary.md`. Do not promote anything before this confirmation.
 7. Sensors: run the sensors under `## Sensors` on each artifact and fix every finding.
 8. Reviewer: none declared for this stage.

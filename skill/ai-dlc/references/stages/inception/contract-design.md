@@ -92,10 +92,15 @@ with `STAGE_SKIPPED stage=contract-design reason=<reason>`.
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers inception/contract-design-questions.md`.
    It exits 1 while any answer is empty. Analyse for vague language and
-   contradictions, add follow-up questions, and resolve every one before writing.
+   contradictions. For each one, add a follow-up `## Question N` to the same file,
+   end your turn and wait, and record the reply verbatim at the start of your next
+   turn (`human-turn --verbatim-stdin`, as in Step 2). Resolve every one before writing.
 4. Summary confirmation (declared `summary_confirmation: required`). Present a
-   consolidated summary of the boundaries and the answers, then wait. Record it
-   with `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=contract-design`.
+   consolidated summary of the boundaries and the answers. End your turn and wait.
+   When the person replies, record their words verbatim at the start of your next
+   turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this
+   if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
+   On confirmation, record `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=contract-design`.
    Follow `references/protocol/summary.md`.
 5. Generate `inception/contract-design/contract-summary.md`, which holds both the
    readable overview and the contract specifications:

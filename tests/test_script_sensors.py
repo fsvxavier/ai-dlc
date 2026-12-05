@@ -1,4 +1,5 @@
 """Document sensors and questions-file answers of aidlc.py."""
+import json
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,31 @@ class TestTraceability(TempRootMixin, unittest.TestCase):
         self.assertEqual(sorted(findings), [
             "GAP:FR-002", "GAP:US-002", "ORPHAN:UNIT-009", "ORPHAN:US-404",
         ])
+
+    def test_traceability_requirement_linked_directly_to_unit_passes(self):
+        # Units generation after a skipped user-stories stage: no stories, requirement -> unit.
+        path = self.write("trace.json", json.dumps({
+            "requirements": [{"id": "FR-001", "stories": [], "units": ["UNIT-001"]}],
+            "units": [{"id": "UNIT-001"}],
+        }))
+        self.assertEqual(aidlc.sensor_traceability(path), [])
+
+    def test_traceability_dangling_requirement_unit_ref_is_orphan(self):
+        path = self.write("trace.json", json.dumps({
+            "requirements": [{"id": "FR-001", "stories": [], "units": ["UNIT-404"]}],
+            "units": [{"id": "UNIT-001"}],
+        }))
+        self.assertEqual(sorted(aidlc.sensor_traceability(path)), [
+            "GAP:FR-001", "ORPHAN:UNIT-404",
+        ])
+
+    def test_traceability_dangling_unit_ref_is_orphan_even_when_a_story_covers(self):
+        path = self.write("trace.json", json.dumps({
+            "requirements": [{"id": "FR-001", "stories": ["US-001"], "units": ["UNIT-404"]}],
+            "stories": [{"id": "US-001", "units": ["UNIT-001"]}],
+            "units": [{"id": "UNIT-001"}],
+        }))
+        self.assertEqual(aidlc.sensor_traceability(path), ["ORPHAN:UNIT-404"])
 
     def test_traceability_rejects_invalid_json(self):
         path = self.write("trace.json", "{not json")

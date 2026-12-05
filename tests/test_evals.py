@@ -11,9 +11,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EVALS = ROOT / "skill" / "ai-dlc" / "evals"
+EVALS = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "evals"
 GOLDEN = ROOT / "tests" / "fixtures" / "eval-golden"
-AIDLC = ROOT / "skill" / "ai-dlc" / "scripts" / "aidlc.py"
+AIDLC = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "scripts" / "aidlc.py"
 SCENARIO_COUNT = 27
 SEEDED_FIXTURES = (
     "seeded-requirements", "seeded-requirements-ready", "seeded-stories",
@@ -228,7 +228,7 @@ def _has_intent(ws: Path) -> bool:
 class TestSeededFixtures(unittest.TestCase):
     def test_seeded_fixtures_pass_validate_state(self):
         """Seeded intents are consistent for the script's own validate-state, against the real stage files."""
-        skill = ROOT / "skill" / "ai-dlc"
+        skill = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc"
         for name in SEEDED_FIXTURES + ("eval-golden",):
             root = GOLDEN if name == "eval-golden" else EVALS / "fixtures" / name
             with self.subTest(fixture=name):

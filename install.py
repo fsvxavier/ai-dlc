@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parent
-SKILL_SRC = ROOT / "skill" / "ai-dlc"
+PLUGIN = ROOT / "plugins" / "ai-dlc"
+SKILL_SRC = PLUGIN / "skills" / "ai-dlc"
 ADAPTERS = ROOT / "adapters"
 SHARED = ADAPTERS / "shared"
 BLOCK_START = "<!-- ai-dlc:start -->"
@@ -49,35 +50,37 @@ class Tool:
     skill_dir: str                      # written by this tool; same relative path under the project or home
     reads: Tuple[str, ...]              # skill folders this tool reads, for the duplicate-copy warning
     instructions: Tuple[str, ...]       # project files that get the instruction block
-    hooks: Optional[str] = None         # hook JSON destination; template is adapters/<name>/hooks.json
-    reviewer: Optional[Tuple[str, str]] = None  # (template file in adapters/<name>/, destination)
+    hooks: Optional[str] = None         # hook JSON destination
+    hooks_src: Optional[str] = None     # hook template, relative to the repository root
+    reviewer: Optional[Tuple[str, str]] = None  # (template, relative to the repository root; destination)
 
 
 TOOLS: Dict[str, Tool] = {tool.name: tool for tool in (
     Tool("claude-code", ".claude/skills/ai-dlc", (".claude/skills/ai-dlc",),
-         ("AGENTS.md", "CLAUDE.md"), hooks=".claude/settings.json",
-         reviewer=("aidlc-reviewer.md", ".claude/agents/aidlc-reviewer.md")),
+         ("AGENTS.md", "CLAUDE.md"), hooks=".claude/settings.json", hooks_src="plugins/ai-dlc/hooks/hooks.json",
+         reviewer=("plugins/ai-dlc/agents/aidlc-reviewer.md", ".claude/agents/aidlc-reviewer.md")),
     Tool("codex", ".agents/skills/ai-dlc", (".agents/skills/ai-dlc",),
-         ("AGENTS.md",), hooks=".codex/hooks.json",
-         reviewer=("aidlc-reviewer.toml", ".codex/agents/aidlc-reviewer.toml")),
+         ("AGENTS.md",), hooks=".codex/hooks.json", hooks_src="plugins/ai-dlc/hooks/hooks.json",
+         reviewer=("adapters/codex/aidlc-reviewer.toml", ".codex/agents/aidlc-reviewer.toml")),
     Tool("cursor", ".agents/skills/ai-dlc",
          (".agents/skills/ai-dlc", ".cursor/skills/ai-dlc", ".claude/skills/ai-dlc", ".codex/skills/ai-dlc"),
-         ("AGENTS.md",), hooks=".cursor/hooks.json",
-         reviewer=("aidlc-reviewer.md", ".cursor/agents/aidlc-reviewer.md")),
+         ("AGENTS.md",), hooks=".cursor/hooks.json", hooks_src="plugins/ai-dlc/cursor/hooks.json",
+         reviewer=("plugins/ai-dlc/cursor/agents/aidlc-reviewer.md", ".cursor/agents/aidlc-reviewer.md")),
     Tool("copilot", ".agents/skills/ai-dlc",
          (".github/skills/ai-dlc", ".claude/skills/ai-dlc", ".agents/skills/ai-dlc"),
-         ("AGENTS.md",), hooks=".github/hooks/aidlc.json",
-         reviewer=("aidlc-reviewer.agent.md", ".github/agents/aidlc-reviewer.agent.md")),
+         ("AGENTS.md",), hooks=".github/hooks/aidlc.json", hooks_src="plugins/ai-dlc/com.github.copilot/hooks/hooks.json",
+         reviewer=("plugins/ai-dlc/com.github.copilot/agents/aidlc-reviewer.agent.md",
+                   ".github/agents/aidlc-reviewer.agent.md")),
     Tool("opencode", ".agents/skills/ai-dlc",
          (".opencode/skills/ai-dlc", ".claude/skills/ai-dlc", ".agents/skills/ai-dlc"),
-         ("AGENTS.md",), reviewer=("aidlc-reviewer.md", ".opencode/agents/aidlc-reviewer.md")),
+         ("AGENTS.md",), reviewer=("adapters/opencode/aidlc-reviewer.md", ".opencode/agents/aidlc-reviewer.md")),
     # Kilo Code reads .claude/skills only when Claude compatibility is switched on, so it is not counted.
     Tool("kilo", ".agents/skills/ai-dlc", (".agents/skills/ai-dlc",),
-         ("AGENTS.md",), reviewer=("aidlc-reviewer.md", ".kilo/agents/aidlc-reviewer.md")),
+         ("AGENTS.md",), reviewer=("adapters/kilo/aidlc-reviewer.md", ".kilo/agents/aidlc-reviewer.md")),
     # Kiro CLI also reads .agents/skills, but .kiro/skills wins on the same name, so it is not counted.
     Tool("kiro", ".kiro/skills/ai-dlc", (".kiro/skills/ai-dlc",),
-         ("AGENTS.md",), hooks=".kiro/hooks/aidlc.json",
-         reviewer=("aidlc-reviewer.md", ".kiro/agents/aidlc-reviewer.md")),
+         ("AGENTS.md",), hooks=".kiro/hooks/aidlc.json", hooks_src="adapters/kiro/hooks.json",
+         reviewer=("adapters/kiro/aidlc-reviewer.md", ".kiro/agents/aidlc-reviewer.md")),
 )}
 
 
@@ -308,7 +311,8 @@ def _load_json_object(path: Path, data: bytes) -> dict:
 
 def plan_hooks(tool: Tool, base: Path) -> Unit:
     assert tool.hooks is not None
-    template = (ADAPTERS / tool.name / "hooks.json").read_text(encoding="utf-8")
+    assert tool.hooks_src is not None
+    template = (ROOT / tool.hooks_src).read_text(encoding="utf-8")
     ours = json.loads(template.replace(SKILL_PLACEHOLDER, tool.skill_dir))
     dest = _under(base, tool.hooks)
     current = _read_optional(dest)
@@ -327,7 +331,7 @@ def plan_hooks(tool: Tool, base: Path) -> Unit:
 def plan_reviewer(tool: Tool, base: Path, force: bool) -> Unit:
     assert tool.reviewer is not None
     template, rel = tool.reviewer
-    data = (ADAPTERS / tool.name / template).read_bytes()
+    data = (ROOT / template).read_bytes()
     return plan_file(_under(base, rel), rel, data, force)
 
 

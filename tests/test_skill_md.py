@@ -1,4 +1,4 @@
-"""Task 16: the entry point skill/ai-dlc/SKILL.md.
+"""Task 16: the entry point plugins/ai-dlc/skills/ai-dlc/SKILL.md.
 
 Checks the real file: frontmatter and description, size, relative links, reachability of every file
 under references/, the aidlc.py commands and flags it names, tool-neutral syntax, the loop and gate
@@ -17,11 +17,11 @@ from tests._load import load_aidlc
 aidlc = load_aidlc()
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = ROOT / "skill" / "ai-dlc"
+SKILL_DIR = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 REFERENCES = SKILL_DIR / "references"
-RED_BASELINE = ROOT / "skill" / "ai-dlc" / "evals" / "results" / "red-baseline.md"
-TRIGGER_PROMPTS = ROOT / "skill" / "ai-dlc" / "evals" / "trigger" / "prompts.json"
+RED_BASELINE = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "evals" / "results" / "red-baseline.md"
+TRIGGER_PROMPTS = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "evals" / "trigger" / "prompts.json"
 
 MAX_LINES = 500
 MAX_DESCRIPTION = 1024
@@ -128,7 +128,7 @@ def folder_index_covers(token: str):
 
 class SkillMdTests(unittest.TestCase):
     def setUp(self):
-        self.assertTrue(SKILL_MD.is_file(), "skill/ai-dlc/SKILL.md must exist")
+        self.assertTrue(SKILL_MD.is_file(), "plugins/ai-dlc/skills/ai-dlc/SKILL.md must exist")
         self.text = skill_text()
         self.lines = self.text.splitlines()
 

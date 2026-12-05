@@ -293,7 +293,7 @@ records it as a `collaborators` change.
 | Kiro | Skill in `.kiro/skills/ai-dlc/` and the instruction block; with `--with-hooks` reply recording (`UserPromptSubmit`), the five guards (`PreToolUse`, refusal by exit code 2) and a stop reminder. |
 
 The five guards are `write-guard`, `audit-guard`, `artifact-freeze`, `review-scope` and `install-guard`
-(`skill/ai-dlc/references/hooks.md`). A refused call comes back to the agent with a message that starts with `AI-DLC:` and
+(`plugins/ai-dlc/skills/ai-dlc/references/hooks.md`). A refused call comes back to the agent with a message that starts with `AI-DLC:` and
 says what to do instead. To turn one off for an intent, ask the agent, or set `- <hook>: off` under `## Hooks` in
 `aidlc-state.md`.
 
@@ -350,8 +350,8 @@ runs again.
 **Does the skill write application code?** Only after the intent exists and the plan gate of the scope's planning stage is
 approved. Application code goes into the workspace the plan names, never under `aidlc/`.
 
-**Where are the rules?** `skill/ai-dlc/SKILL.md` is the entry point and holds the rules that always apply. The detail is
-under `skill/ai-dlc/references/`, and the `Load when` table in `SKILL.md` says which file to read for each situation.
+**Where are the rules?** `plugins/ai-dlc/skills/ai-dlc/SKILL.md` is the entry point and holds the rules that always apply. The detail is
+under `plugins/ai-dlc/skills/ai-dlc/references/`, and the `Load when` table in `SKILL.md` says which file to read for each situation.
 
 **Does the skill call a network service?** The helper scripts make no network calls, and the skill itself adds no service.
 Whatever the agent's tool can reach is governed by that tool, not by the skill.
@@ -362,4 +362,4 @@ the person names the file or behaviour to change instead. Workspace detection te
 brownfield.
 
 **Is the evaluation result a guarantee?** No. The latest behaviour scenarios pass 26 of 27 (1 not completed), each on a single execution (the plan's 3-execution rule was not applied,
-for cost), and the latest results are in `skill/ai-dlc/evals/results/green-5.md`. The skill is a process with checks, not a proof that every run is correct.
+for cost), and the latest results are in `plugins/ai-dlc/skills/ai-dlc/evals/results/green-5.md`. The skill is a process with checks, not a proof that every run is correct.

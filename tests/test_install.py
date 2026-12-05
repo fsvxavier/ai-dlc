@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL = ROOT / "install.py"
 ADAPTERS = ROOT / "adapters"
-SKILL_SRC = ROOT / "skill" / "ai-dlc"
+SKILL_SRC = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc"
 AIDLC = SKILL_SRC / "scripts" / "aidlc.py"
 HOOK_HUMAN_TURN = SKILL_SRC / "scripts" / "hook_human_turn.py"
 HOOK_GUARD = SKILL_SRC / "scripts" / "hook_guard.py"
@@ -371,8 +371,8 @@ class HookFiles(TempMixin, unittest.TestCase):
     def test_hook_commands_point_at_the_installed_skill(self):
         run_install(["--tools", "codex", "--target", str(self.target), "--with-hooks"])
         text = (self.target / ".codex/hooks.json").read_text(encoding="utf-8")
-        self.assertIn(".agents/skills/ai-dlc/scripts/hook_human_turn.py", text)
-        self.assertIn(".agents/skills/ai-dlc/scripts/hook_guard.py", text)
+        self.assertIn("'.agents/skills/ai-dlc','scripts','hook_human_turn.py'", text)
+        self.assertIn("'.agents/skills/ai-dlc','scripts','hook_guard.py'", text)
 
     def test_claude_settings_merge_keeps_other_keys_and_hooks(self):
         settings = {

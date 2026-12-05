@@ -17,7 +17,7 @@ For a day-to-day walkthrough, see [docs/usage-guide.md](docs/usage-guide.md).
 ## Install from a marketplace
 
 The repository is also a plugin marketplace. `plugins/ai-dlc/` is one plugin (skill, read-only reviewer agent and hooks)
-for Claude Code, Codex, Cursor and Copilot; `plugins/ai-dlc-kiro/` is a Kiro power (skill only). Marketplaces read the
+for Claude Code, Codex, Cursor and Copilot, and the same folder is a Kiro power (its root `plugin.json`). Marketplaces read the
 default branch (`main`), so these commands work once the release is merged there; Codex can pin another branch with `--ref`.
 
 | Tool | How to install | What it installs |
@@ -26,19 +26,19 @@ default branch (`main`), so these commands work once the release is merged there
 | Codex | `codex plugin marketplace add fsvxavier/ai-dlc` (add `--ref develop` to try the development branch), then `/plugins` and install `ai-dlc`. Codex asks you to trust the hooks; it runs plugin hooks only for plugins installed by hand in the desktop app | skill, hooks |
 | Copilot | CLI: `copilot plugin marketplace add fsvxavier/ai-dlc`, then `copilot plugin install ai-dlc@ai-dlc`. VS Code: "Chat: Manage Plugin Marketplaces", add `fsvxavier/ai-dlc`, then install `ai-dlc`. Cloud agent: commit `.github/copilot/settings.json` with `extraKnownMarketplaces` naming this repository and `enabledPlugins: {"ai-dlc@ai-dlc": true}` | skill, reviewer agent, hooks |
 | Cursor | Team marketplace: Dashboard, Plugins, Team marketplaces, New marketplace, Import from a repository (`fsvxavier/ai-dlc`), then install `ai-dlc` from Customize. The public Cursor marketplace needs a submission | skill, reviewer agent, hooks |
-| Kiro | Powers panel, Add Custom Power, Import power from a repository URL: `https://github.com/fsvxavier/ai-dlc/tree/main/plugins/ai-dlc-kiro` | skill (powers carry no hooks or agents; use `install.py --tools kiro --with-hooks` for those) |
+| Kiro | Powers panel, Add Custom Power, Import power from a repository URL: `https://github.com/fsvxavier/ai-dlc/tree/main/plugins/ai-dlc` | skill (powers carry no hooks or agents; use `install.py --tools kiro --with-hooks` for those) |
 | OpenCode | No marketplace. Use `install.py --tools opencode` (below) or a skills installer such as `npx skills add fsvxavier/ai-dlc` | skill |
 | Kilo Code | Its marketplace is curated (entries go through the Kilo marketplace repository), so there is no marketplace to add. Use `install.py --tools kilo` (below) | skill |
 
 Plugin hooks are installed for your user, so they run in every project; they act only where an AI-DLC intent is active
-and allow everything else. `plugins/` and the three catalog files are generated: edit `skill/ai-dlc/` or `adapters/`,
-then run `python3 build_plugins.py` (`--check` verifies they are in sync; the test suite runs it).
+and allow everything else. The plugin folder is the only copy of the skill: `install.py` copies from it too, so a change
+there reaches both install paths. The plugin also carries the `evals/` folder, which the agent never loads.
 The manifest and hook formats follow each tool's documentation as checked on 2026-12-05. The Kiro subfolder import,
 the Cursor plugin hooks and the Copilot plugin-root variable were not tried against an installed copy.
 
 ## Install from a checkout
 
-Run the installer from a checkout of this repository. It copies `skill/ai-dlc/` into the skill folder each tool reads,
+Run the installer from a checkout of this repository. It copies `plugins/ai-dlc/skills/ai-dlc/` into the skill folder each tool reads,
 and adds an idempotent `<!-- ai-dlc:start -->` ... `<!-- ai-dlc:end -->` block to the project's `AGENTS.md`
 (and `CLAUDE.md` for Claude Code).
 
@@ -77,7 +77,7 @@ What each tool gets, in short:
   (only `aidlc.py` writes `audit.md`), `artifact-freeze` (no edit of a `READY` artifact until `ARTIFACT_UPDATED` voids the
   verdict), `review-scope` (an open per-unit review cannot reach another Unit's folder) and `install-guard` (no `sudo`, and
   no system package install the person has not approved into the plan). A stop reminder reports state findings, at most
-  three times in a row for the same findings. `skill/ai-dlc/references/hooks.md` describes each one.
+  three times in a row for the same findings. `plugins/ai-dlc/skills/ai-dlc/references/hooks.md` describes each one.
 - Each hook can be turned off for one intent with `- <hook>: off` under `## Hooks` in `aidlc-state.md`.
 - On every tool, hooks or not, `aidlc.py` refuses a `GATE_APPROVED` without a `HUMAN_TURN` after its `GATE_PRESENTED`.
 - OpenCode and Kilo Code get no hooks; their rules are prompt-level only, plus the script's refusals.
@@ -126,7 +126,7 @@ stage marked `[-]`, `[?]` or `[R]`.
 ## Scopes
 
 A scope chooses which stages run. Stage membership is in each stage file; the scope files in
-`skill/ai-dlc/references/scopes/` hold the ceremony keys. "Stages" counts every stage the scope runs, including the
+`plugins/ai-dlc/skills/ai-dlc/references/scopes/` hold the ceremony keys. "Stages" counts every stage the scope runs, including the
 three initialization stages. "Gates" counts the approval gates, which are every stage after initialization (a per-unit
 stage gates each Unit).
 
@@ -155,14 +155,15 @@ poc, spike), `refactor` (refactor, clean up, simplify), `security-patch` (securi
 
 | Path | Contents |
 |---|---|
-| `skill/ai-dlc/SKILL.md` | Skill entry point: the rules that always apply, the loop, waits and gates, and a load-when table |
-| `skill/ai-dlc/references/` | Detail loaded on demand: `conductor.md`, `scopes.md`, `stage-table.md`, `stages/`, `protocol/`, `agents/`, `knowledge/`, `memory-seeds/`, `templates/`, `extensions/`, `companion/` |
-| `skill/ai-dlc/scripts/aidlc.py` | Deterministic helper (stdlib only, Python 3.9+, no network): state, audit, gates, sensors, ARS, scope matching |
-| `skill/ai-dlc/scripts/hook_*.py` | Optional hook helpers (reply recording, pre-write guard, stop reminder) |
-| `install.py` | Installer: copies the skill and the per-tool adapters into a project or the home folder |
-| `adapters/` | Templates the installer copies: `shared/` instruction blocks and `<tool>/` hook files and reviewer agents |
+| `plugins/ai-dlc/skills/ai-dlc/SKILL.md` | Skill entry point: the rules that always apply, the loop, waits and gates, and a load-when table |
+| `plugins/ai-dlc/skills/ai-dlc/references/` | Detail loaded on demand: `conductor.md`, `scopes.md`, `stage-table.md`, `stages/`, `protocol/`, `agents/`, `knowledge/`, `memory-seeds/`, `templates/`, `extensions/`, `companion/` |
+| `plugins/ai-dlc/skills/ai-dlc/scripts/aidlc.py` | Deterministic helper (stdlib only, Python 3.9+, no network): state, audit, gates, sensors, ARS, scope matching |
+| `plugins/ai-dlc/skills/ai-dlc/scripts/hook_*.py` | Optional hook helpers (reply recording, pre-write guard, stop reminder) |
+| `plugins/ai-dlc/` | The marketplace plugin and single source: skill, reviewer agents, hook files and per-tool manifests |
+| `install.py` | Installer: copies the skill, hooks and reviewer agents from `plugins/ai-dlc/` (and `adapters/`) into a project or the home folder |
+| `adapters/` | Installer-only files: `shared/` instruction blocks, Kiro hooks, and reviewer agents for Codex, OpenCode, Kilo Code and Kiro |
 | `tests/` | unittest suite, including the repository checks (vendor-term scan, skill layout) |
-| `skill/ai-dlc/evals/` | Behaviour scenarios, checker, local runner and recorded results |
+| `plugins/ai-dlc/skills/ai-dlc/evals/` | Behaviour scenarios, checker, local runner and recorded results |
 | `docs/` | Design notes; `docs/usage-guide.md` is the practical guide |
 | `AGENTS.md` | Guidance for agents working on this repository |
 
@@ -178,23 +179,23 @@ Run one module while iterating, for example `python3 -m unittest tests.test_inst
 
 Evals check whether the skill's prose is obeyed, not only that the scripts work:
 
-- `skill/ai-dlc/evals/SUBAGENT_PROTOCOL.md` describes the in-session protocol, in which an orchestrator plays the user and the agent
+- `plugins/ai-dlc/skills/ai-dlc/evals/SUBAGENT_PROTOCOL.md` describes the in-session protocol, in which an orchestrator plays the user and the agent
   with subagents.
-- `skill/ai-dlc/evals/run.py` is a local runner for a real CLI (`claude` or `codex`): `python3 skill/ai-dlc/evals/run.py --tool claude --scenario all --skill-path <installed skill folder>`.
+- `plugins/ai-dlc/skills/ai-dlc/evals/run.py` is a local runner for a real CLI (`claude` or `codex`): `python3 plugins/ai-dlc/skills/ai-dlc/evals/run.py --tool claude --scenario all --skill-path <installed skill folder>`.
   Without `--skill-path` it runs the RED baseline. Run folders go to the system temp folder, not the repository.
-- `skill/ai-dlc/evals/check.py` is the deterministic checker that reads the files a run leaves behind.
+- `plugins/ai-dlc/skills/ai-dlc/evals/check.py` is the deterministic checker that reads the files a run leaves behind.
 
-Current results (details in `skill/ai-dlc/evals/results/`):
+Current results (details in `plugins/ai-dlc/skills/ai-dlc/evals/results/`):
 
 | Measure | Result | Record |
 |---|---|---|
-| Behaviour scenarios (GREEN, latest execution) | 26 of 27 pass, 1 not completed, on a single execution each (the plan's 3-execution rule was not applied, for cost) | [`skill/ai-dlc/evals/results/green-5.md`](skill/ai-dlc/evals/results/green-5.md) |
-| Trigger recall (positives that select the skill) | 70 of 70 answers | [`skill/ai-dlc/evals/results/trigger.md`](skill/ai-dlc/evals/results/trigger.md) |
-| False activation (negatives that select the skill) | 0 of 75 answers | [`skill/ai-dlc/evals/results/trigger.md`](skill/ai-dlc/evals/results/trigger.md) |
+| Behaviour scenarios (GREEN, latest execution) | 26 of 27 pass, 1 not completed, on a single execution each (the plan's 3-execution rule was not applied, for cost) | [`plugins/ai-dlc/skills/ai-dlc/evals/results/green-5.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/green-5.md) |
+| Trigger recall (positives that select the skill) | 70 of 70 answers | [`plugins/ai-dlc/skills/ai-dlc/evals/results/trigger.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/trigger.md) |
+| False activation (negatives that select the skill) | 0 of 75 answers | [`plugins/ai-dlc/skills/ai-dlc/evals/results/trigger.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/trigger.md) |
 
-Earlier runs: [`red-baseline.md`](skill/ai-dlc/evals/results/red-baseline.md) (no skill), [`green-1.md`](skill/ai-dlc/evals/results/green-1.md),
-[`green-2.md`](skill/ai-dlc/evals/results/green-2.md), [`green-3.md`](skill/ai-dlc/evals/results/green-3.md), [`green-4.md`](skill/ai-dlc/evals/results/green-4.md), and
-[`skill-md-microtests.md`](skill/ai-dlc/evals/results/skill-md-microtests.md).
+Earlier runs: [`red-baseline.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/red-baseline.md) (no skill), [`green-1.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/green-1.md),
+[`green-2.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/green-2.md), [`green-3.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/green-3.md), [`green-4.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/green-4.md), and
+[`skill-md-microtests.md`](plugins/ai-dlc/skills/ai-dlc/evals/results/skill-md-microtests.md).
 
 ## Declared limitations
 
@@ -211,7 +212,7 @@ Earlier runs: [`red-baseline.md`](skill/ai-dlc/evals/results/red-baseline.md) (n
   hooks run, by hooks. Hooks fail open on any error and are best effort. On tools without hooks (OpenCode, Kilo Code, and
   Kiro for replies), the rules are prompt-level only, and a model that ignores them is not stopped. Do not rely on gates
   to protect secrets or production systems; use your own access controls.
-- **Known eval limits** (from `skill/ai-dlc/evals/results/green-5.md`, one execution each; the plan's 3-execution, 2-of-3 rule was not applied, for cost):
+- **Known eval limits** (from `plugins/ai-dlc/skills/ai-dlc/evals/results/green-5.md`, one execution each; the plan's 3-execution, 2-of-3 rule was not applied, for cost):
   26 of 27 scenarios pass on their latest execution. `gate-recommended-option` was not completed in the last run (the
   session's permission classifier stopped the simulated agent mid-run); its earlier failure, a stale `last-reply.md`
   recorded twice, is now refused by the script. The eval protocol does not run host hooks, so the guards are covered by

@@ -1,11 +1,11 @@
-"""Helper that imports skill/ai-dlc/scripts/aidlc.py by file path (stdlib only)."""
+"""Helper that imports plugins/ai-dlc/skills/ai-dlc/scripts/aidlc.py by file path (stdlib only)."""
 import importlib.util
 import sys
 from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_PATH = ROOT / "skill" / "ai-dlc" / "scripts" / "aidlc.py"
+SCRIPT_PATH = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "scripts" / "aidlc.py"
 MODULE_NAME = "aidlc_script"
 
 

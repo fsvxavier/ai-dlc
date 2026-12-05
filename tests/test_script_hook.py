@@ -1,4 +1,4 @@
-"""Redaction (aidlc.redact, used by skill/ai-dlc/scripts/hook_human_turn.py): secrets are masked before the reply is recorded."""
+"""Redaction (aidlc.redact, used by plugins/ai-dlc/skills/ai-dlc/scripts/hook_human_turn.py): secrets are masked before the reply is recorded."""
 import json
 import os
 import shutil
@@ -11,7 +11,7 @@ from pathlib import Path
 from tests._load import load_aidlc
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "skill" / "ai-dlc" / "scripts"
+SCRIPTS = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "scripts"
 HOOK = SCRIPTS / "hook_human_turn.py"
 AIDLC = SCRIPTS / "aidlc.py"
 

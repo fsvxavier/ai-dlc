@@ -1,4 +1,4 @@
-"""Host hook guards (skill/ai-dlc/scripts/hook_guard.py pre-tool) and the script-side refusals they rely on."""
+"""Host hook guards (plugins/ai-dlc/skills/ai-dlc/scripts/hook_guard.py pre-tool) and the script-side refusals they rely on."""
 import json
 import os
 import subprocess
@@ -11,7 +11,7 @@ from typing import Optional
 from tests._load import load_aidlc
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "skill" / "ai-dlc" / "scripts"
+SCRIPTS = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc" / "scripts"
 AIDLC = SCRIPTS / "aidlc.py"
 GUARD = SCRIPTS / "hook_guard.py"
 HUMAN = SCRIPTS / "hook_human_turn.py"
@@ -240,8 +240,10 @@ class InstallGuard(GuardCase):
 class AdapterWrappers(GuardCase):
     """The hook files wrap the helper in `python3 -c`; the wrapper must keep Kiro's exit code 2."""
 
+    FILES = {"kiro": ROOT / "adapters" / "kiro" / "hooks.json", "claude": ROOT / "plugins" / "ai-dlc" / "hooks" / "hooks.json"}
+
     def _command(self, tool: str, needle: str) -> str:
-        data = json.loads((ROOT / "adapters" / tool / "hooks.json").read_text(encoding="utf-8"))
+        data = json.loads(self.FILES[tool].read_text(encoding="utf-8"))
         text = json.dumps(data)
         commands = [h["action"]["command"] for h in data["hooks"]] if isinstance(data["hooks"], list) else [
             item.get("command") or item.get("bash") or inner["command"]
@@ -256,8 +258,8 @@ class AdapterWrappers(GuardCase):
         result = subprocess.run(command, shell=True, input=payload, capture_output=True, env=_env())
         self.assertEqual(result.returncode, 2, result.stderr)
 
-    def test_codex_wrapper_prints_the_deny(self):
-        command = self._command("codex", "'--host','codex'")
+    def test_claude_and_codex_wrapper_prints_the_deny(self):
+        command = self._command("claude", "'--host','claude'")
         payload = json.dumps({"cwd": str(self.root), **self.bash("brew install jq")}).encode()
         result = subprocess.run(command, shell=True, input=payload, capture_output=True, env=_env())
         self.assertEqual(result.returncode, 0, result.stderr)

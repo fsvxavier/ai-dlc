@@ -12,7 +12,7 @@ from tests._load import load_aidlc
 aidlc = load_aidlc()
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = ROOT / "skill" / "ai-dlc"
+SKILL_DIR = ROOT / "plugins" / "ai-dlc" / "skills" / "ai-dlc"
 STAGES_DIR = SKILL_DIR / "references" / "stages"
 
 REQUIRED_FIELDS = (

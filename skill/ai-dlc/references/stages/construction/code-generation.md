@@ -155,8 +155,7 @@ Never invent the content of a missing input. Scope the work from what exists.
    Otherwise, write `## Question 1: Plan approval` in
    `construction/<unit>/code-generation-questions.md`, quoting the plan's Summary lines and the two file paths,
    with the options `A) Approve plan (Recommended)`, `B) Revise plan` and `X) Other (please specify)`, and a blank
-   `[Answer]:`. End your turn and wait. When the person replies, record their words verbatim at the start of your
-   next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded
+   `[Answer]:`. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded
    it). Never record a HUMAN_TURN you did not receive. Then run
    `python3 <skill>/scripts/aidlc.py answers construction/<unit>/code-generation-questions.md`, and record
    `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=code-generation unit=<unit> question_kind=plan-approval decision=<approve|revise>`.
@@ -228,8 +227,7 @@ Never invent the content of a missing input. Scope the work from what exists.
 10. Learnings: follow `references/protocol/learnings.md` before the gate.
 
 11. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=code-generation unit=<unit>` and set the Unit's
-    mark to `[?]`, show the completion message, and end your turn. When the person replies, record their words verbatim at
-    the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already
+    mark to `[?]`, show the completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already
     recorded it). Never record a HUMAN_TURN you did not receive. On approval, record `GATE_APPROVED stage=code-generation unit=<unit>`,
     set the mark to `[x]`, and record `STAGE_COMPLETED stage=code-generation unit=<unit>`. On a request for changes, record
     `GATE_REJECTED stage=code-generation unit=<unit>`, set the mark back to `[-]`, and revise under `references/protocol/governance.md`. After the last Unit is `[x]` or `[S]` for this stage, mark `- [x] code-generation` in `## Stage Progress` (or `[S]` if every Unit skipped it) and record `STAGE_COMPLETED stage=code-generation`.

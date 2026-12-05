@@ -181,9 +181,11 @@ class TestScenariosNeedARun(unittest.TestCase):
         for number, text in enumerate(turns, start=1):
             parts.append(f"## User turn {number}\n\n{text}\n\n## Agent\n\n{self.NOOP_REPLY}\n")
             if _has_intent(ws):
+                reply = ws.parent / "last-reply.md"
+                reply.write_text(text, encoding="utf-8")
                 proc = subprocess.run(
-                    [sys.executable, str(AIDLC), "human-turn", "--root", str(ws), "--verbatim-stdin"],
-                    input=text, capture_output=True, text=True,
+                    [sys.executable, str(AIDLC), "human-turn", "--root", str(ws), "--verbatim-file", str(reply)],
+                    capture_output=True, text=True,
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
         (ws.parent / "transcript.md").write_text("\n".join(parts), encoding="utf-8")

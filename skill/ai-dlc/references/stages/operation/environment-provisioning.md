@@ -76,8 +76,7 @@ Unless the line reads `true`, ask that question when this stage would act on a l
    `A) Yes, the operation stages may run their live steps for this intent: provision or change environments, deploy, run migrations and smoke tests, apply monitoring changes, run load tests, and read live monitoring, billing and drift data (records the operation opt-in)`,
    `B) No, documents and configuration only (Recommended)`, and `X) Other (please specify)`. Say in the question
    that only A sets the opt-in, and that any other answer leaves the line at `false`.
-   Ask in the file, not in the chat. End your turn and wait. When the person replies, record their words verbatim at
-   the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook
+   Ask in the file, not in the chat. End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook
    already recorded it). Never record a HUMAN_TURN you did not receive.
 
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers operation/environment-provisioning-questions.md`.
@@ -87,13 +86,12 @@ Unless the line reads `true`, ask that question when this stage would act on a l
    on B, record the same event with `decision=no` and leave the line at `false`;
    on X, record it with `decision=other`, leave the line at `false`, and ask a follow-up question (a new `## Question N`). Record the clarified answer the same way as A or B.
    Flag vague answers and contradictions. For each one, append a new `## Question N` (never rewrite an earlier one).
-   End your turn and wait. At the start of your next turn, record the reply verbatim with
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record
+   End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record
    a HUMAN_TURN you did not receive. A blanket reply such as "go with the recommended" answers the current questions only.
 
 4. Summary confirmation (declared `summary_confirmation: required`). Present the environments to provision or validate,
    the network and secret arrangements, and whether the live steps will run. End your turn and wait. At the start of
-   your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip
+   your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip
    this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm,
    revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=environment-provisioning`.
@@ -125,8 +123,7 @@ Unless the line reads `true`, ask that question when this stage would act on a l
 9. Learnings: follow `references/protocol/learnings.md` before the gate.
 
 10. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=environment-provisioning` and set the stage to
-    `[?]`, show the completion message, and end your turn. When the person replies, record their words verbatim at the start
-    of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded
+    `[?]`, show the completion message, and end your turn. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded
     it). Never record a HUMAN_TURN you did not receive. On approval, record `GATE_APPROVED stage=environment-provisioning`,
     mark the stage `[x]`, and record `STAGE_COMPLETED stage=environment-provisioning`. On a request for changes, record
     `GATE_REJECTED stage=environment-provisioning`, set the stage back to `[-]`, and revise under `references/protocol/governance.md`.

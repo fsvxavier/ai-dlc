@@ -38,8 +38,7 @@ even when the host runs them one at a time. The role's persona file (`references
 The lead folds the contributions into the artifacts, then triages each unresolved objection by kind:
 
 - **Judgement call.** Both positions are legitimate: scope, risk appetite, a priority tradeoff. Ask the person. Write the question into
-  the stage's questions file with a blank `[Answer]:`, end your turn and wait (HARD STOP). At the start of your next turn, record the
-  reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip if a hook already recorded it). Then continue
+  the stage's questions file with a blank `[Answer]:`, end your turn and wait (HARD STOP). At the start of your next turn, write the reply verbatim with write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip if a hook already recorded it). Then continue
   with the ruling.
 - **Knowledge dispute.** An expert can settle it. Run round 2: give each objecting role the revised draft and the other roles'
   recorded positions, and ask it to confirm or maintain its objection by updating its own `## Positions`.

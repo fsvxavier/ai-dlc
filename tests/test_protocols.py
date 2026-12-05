@@ -124,7 +124,7 @@ class CoreProtocolTest(unittest.TestCase):
                 self.assertIn(token, self.text)
 
     def test_human_turn_command_and_gate_events(self):
-        self.assertIn("human-turn --verbatim-stdin", self.text)
+        self.assertIn("human-turn --verbatim-file <intent>/last-reply.md", self.text)
         for event in ("GATE_PRESENTED", "GATE_REJECTED", "REVIEW_REQUESTED"):
             with self.subTest(event=event):
                 self.assertIn(event, self.text)

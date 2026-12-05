@@ -5,7 +5,7 @@ with the script, never by hand:
 
 ```
 python3 <skill>/scripts/aidlc.py audit <EVENT> key=value ...
-python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin
+python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md
 ```
 
 The template is `references/templates/audit.md`. This file lists the events the script accepts, and what each one means.
@@ -27,7 +27,7 @@ The script refuses any event name not in this list (exit 2), and this list must 
   underscore. A value is one line. A value must not contain text shaped like another key (`word=`), so write
   `reason='the export is out of scope'` rather than `reason=scope: export=no`. Quote a value with spaces in the shell.
 - **Verbatim lines**: the person's words follow the header as quoted lines (`> `), exactly as they were typed. Pass
-  them with `--verbatim-stdin` or `--verbatim-file <path>`. Never summarise a person's words.
+  them with `--verbatim-file <path>` (the file holds the words; write it with the file tools first). Never summarise a person's words.
 - **Append-only**: the script only appends. Never edit or delete an entry. If an entry is wrong, record a new one that
   says so.
 
@@ -39,7 +39,7 @@ The validator (`aidlc.py validate-state`) reads `GATE_PRESENTED`, `GATE_APPROVED
 A gate is the point where the person approves or rejects a stage's output. Every gate follows this order:
 
 1. `GATE_PRESENTED stage=<slug>` (add `unit=<unit>` for a per-Unit stage), then the stage shows its gate question.
-2. The person replies. Record the reply with `human-turn --verbatim-stdin`.
+2. The person replies. Write the reply verbatim to `<intent>/last-reply.md`, then run `human-turn --verbatim-file <intent>/last-reply.md`.
 3. `GATE_APPROVED` or `GATE_REJECTED` for the same stage and unit.
 
 The validator requires, for `GATE_APPROVED`: a `GATE_PRESENTED` for the same stage and unit, a `HUMAN_TURN` after that
@@ -78,7 +78,7 @@ them. Do not write a reserved event unless a procedure you are following says to
 | `GATE_PRESENTED` | A gate question is shown to the person | `stage`, optional `unit` |
 | `GATE_APPROVED` | The person approves at a gate. Needs the `GATE_PRESENTED` and `HUMAN_TURN` rules above | `stage`, optional `unit` |
 | `GATE_REJECTED` | The person asks for changes or a redo at a gate | `stage`, optional `unit`, `reason` (the person's request, shortened) |
-| `HUMAN_TURN` | The person sends a message. Record it at the start of your next turn, with the message as verbatim lines | none; the words are the verbatim lines |
+| `HUMAN_TURN` | The person sends a message. At the start of your next turn, write the message verbatim to `<intent>/last-reply.md` and record it with `--verbatim-file` | none; the words are the verbatim lines |
 | `QUESTION_ANSWERED` | A non-gate question gets an answer | `stage`, `question_kind`, `decision` |
 | `SUMMARY_CONFIRMATION_RECORDED` | The person confirms a consolidated summary (`protocol/summary.md`) | `stage`, optional `unit` |
 

@@ -113,9 +113,8 @@ stage.
    Follow-up questions continue the numbering so the ids stay stable.
 
    Ask in this file only. Never put the questions in the chat. End your turn and
-   wait. When the person replies, record their words verbatim at the start of
-   your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
-   (pipe the reply exactly as written); skip this if a hook already recorded it.
+   wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
+   (the reply exactly as written); skip this if a hook already recorded it.
    Never record a HUMAN_TURN you did not receive.
 4. Collect the answers. Run `python3 <skill>/scripts/aidlc.py answers ideation/intent-capture-questions.md`.
    It exits 1 while any answer is empty. Accept only an answer given for each
@@ -169,8 +168,7 @@ stage.
      `## Assumption Confirmation`. List every assumption, then the options
      `A. Accept assumptions` and `B. Convert to follow-up questions`, with a blank `[Answer]:`.
    - Record the decision with `python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=intent-capture question_kind=assumption-confirmation`.
-     End your turn and wait. When the person replies, record their words
-     verbatim at the start of your next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
+     End your turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`
      (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive.
    - On `A. Accept assumptions`, fill the answer exactly as `[Answer]: A. Accept assumptions`
      and keep the `[assumption]` labels. Acceptance does not turn an assumption into a fact.
@@ -192,8 +190,7 @@ stage.
 10. Learnings. Follow `references/protocol/learnings.md` before the gate.
 11. Gate. Record `GATE_PRESENTED stage=intent-capture` and set the stage `[?]`,
     show the completion message below, and end your turn. When the person
-    replies, record their words verbatim at the start of your next turn:
-    `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+    replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
     hook already recorded it). Never record a HUMAN_TURN you did not receive.
     On approval, record `GATE_APPROVED stage=intent-capture`, mark the stage `[x]`, and run
     `audit STAGE_COMPLETED stage=intent-capture`. On a request for changes, record

@@ -117,17 +117,16 @@ the requirements and the code knowledge base. Never invent the content of a miss
    constraints and existing systems; maintainability and accessibility. Ask which hosting and
    runtime environment the Unit runs on. Never assume a cloud provider or a vendor product. When
    in doubt, ask. Ask in the file, not in the chat. End your turn and wait. When the person
-   replies, record their words verbatim at the start of your next turn:
-   `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already
+   replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already
    recorded it). Never record a HUMAN_TURN you did not receive.
 
 4. Collect the answers with `python3 <skill>/scripts/aidlc.py answers construction/<unit>/nfr-requirements-questions.md`.
    It exits 1 while any answer is empty. Flag vague targets ("fast enough", "highly available",
    "secure", "standard", "typical", "depends"), contradictions between targets, and targets with
-   no measurement. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until no target is vague or contradictory. A blanket reply such as "go with the recommended" answers the current questions only.
+   no measurement. For each one, append a new `## Question N` (never rewrite an earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until no target is vague or contradictory. A blanket reply such as "go with the recommended" answers the current questions only.
 
 5. Summary confirmation (declared `summary_confirmation: required`). Present the confirmed targets
-   and the tech stack you will record. End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
+   and the tech stack you will record. End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=nfr-requirements unit=<unit>`.
    Follow `references/protocol/summary.md`. Do not write the artifacts before this confirmation.
 
@@ -182,8 +181,7 @@ the requirements and the code knowledge base. Never invent the content of a miss
 
 11. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=nfr-requirements unit=<unit>`
     and set the Unit's mark to `[?]`, show the completion message, and end your turn. When the person
-    replies, record their words verbatim at the start of your next turn:
-    `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded
+    replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded
     it). Never record a HUMAN_TURN you did not receive. On approval, record
     `GATE_APPROVED stage=nfr-requirements unit=<unit>`, set the mark to `[x]`, and record
     `STAGE_COMPLETED stage=nfr-requirements unit=<unit>`. On a request for changes, record

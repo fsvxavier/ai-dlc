@@ -118,20 +118,19 @@ as the domain design. Never invent the content of a missing input.
 
    Corners the requirements already settle carry forward as rules. Only the open corners that
    need the person's judgement become questions. Ask in the file, not in the chat. End your
-   turn and wait. When the person replies, record their words verbatim at the start of your
-   next turn: `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a
+   turn and wait. When the person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a
    hook already recorded it). Never record a HUMAN_TURN you did not receive.
 
 3. Collect the answers with `python3 <skill>/scripts/aidlc.py answers construction/<unit>/functional-design-questions.md`.
    It exits 1 while any answer is empty; do not continue with partial answers. Analyse every
    answer for vague responses ("depends", "maybe", "not sure", "mix of", "somewhere between"),
    contradictions between answers, undefined terms, and missing detail the artifacts need (a
-   rule without its trigger, an entity without its key). For each one, append a new `## Question N` to the same file (never rewrite an earlier one). End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until nothing is ambiguous. A blanket reply such as "go with the
+   rule without its trigger, an entity without its key). For each one, append a new `## Question N` to the same file (never rewrite an earlier one). End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. Repeat until nothing is ambiguous. A blanket reply such as "go with the
    recommended" answers the current questions only.
 
 4. Summary confirmation (declared `summary_confirmation: required`). Present a summary of the
    confirmed answers, the artifacts you will write for this Unit and the rule families you
-   will number. End your turn and wait. At the start of your next turn, record the reply verbatim with `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
+   will number. End your turn and wait. At the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already recorded it). Never record a HUMAN_TURN you did not receive. If the person does not confirm, revise and present the summary again. On confirmation, record
    `python3 <skill>/scripts/aidlc.py audit SUMMARY_CONFIRMATION_RECORDED stage=functional-design unit=<unit>`.
    Follow `references/protocol/summary.md`. Do not write the artifacts before this confirmation.
 
@@ -210,8 +209,7 @@ as the domain design. Never invent the content of a missing input.
 
 10. Gate: record `python3 <skill>/scripts/aidlc.py audit GATE_PRESENTED stage=functional-design unit=<unit>`
     and set the Unit's mark to `[?]`, show the completion message, and end your turn. When the
-    person replies, record their words verbatim at the start of your next turn:
-    `python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin` (skip this if a hook already
+    person replies, at the start of your next turn, write the reply verbatim to `<intent>/last-reply.md` with your file tools, then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md` (skip this if a hook already
     recorded it). Never record a HUMAN_TURN you did not receive. On approval, record
     `GATE_APPROVED stage=functional-design unit=<unit>`, set the mark to `[x]`, and record
     `STAGE_COMPLETED stage=functional-design unit=<unit>`. On a request for changes, record

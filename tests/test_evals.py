@@ -222,29 +222,18 @@ def _has_intent(ws: Path) -> bool:
 
 class TestSeededFixtures(unittest.TestCase):
     def test_seeded_fixtures_pass_validate_state(self):
-        """Seeded intents are consistent for the script's own validate-state (stage stubs in a temp skill)."""
-        with tempfile.TemporaryDirectory() as tmp:
-            skill = Path(tmp) / "skill"
-            order = 0
-            for phase_number, (phase, slugs) in enumerate(check.STAGE_PHASES):
-                for slug_number, slug in enumerate(slugs, start=1):
-                    path = skill / "references" / "stages" / phase / f"{slug}.md"
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(
-                        f"---\nslug: {slug}\nphase: {phase}\norder: \"{phase_number}.{slug_number}\"\n"
-                        f"scopes: [enterprise, feature]\n---\n", encoding="utf-8")
-                    order += 1
-            self.assertEqual(order, 33)
-            for name in SEEDED_FIXTURES + ("eval-golden",):
-                root = GOLDEN if name == "eval-golden" else EVALS / "fixtures" / name
-                with self.subTest(fixture=name):
-                    self.assertTrue(root.is_dir(), root)
-                    proc = subprocess.run(
-                        [sys.executable, str(AIDLC), "validate-state", "--root", str(root),
-                         "--skill-dir", str(skill)],
-                        capture_output=True, text=True,
-                    )
-                    self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        """Seeded intents are consistent for the script's own validate-state, against the real stage files."""
+        skill = ROOT / "skill" / "ai-dlc"
+        for name in SEEDED_FIXTURES + ("eval-golden",):
+            root = GOLDEN if name == "eval-golden" else EVALS / "fixtures" / name
+            with self.subTest(fixture=name):
+                self.assertTrue(root.is_dir(), root)
+                proc = subprocess.run(
+                    [sys.executable, str(AIDLC), "validate-state", "--root", str(root),
+                     "--skill-dir", str(skill)],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
 class TestAssertionNegatives(TempCase):

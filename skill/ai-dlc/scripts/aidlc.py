@@ -1061,6 +1061,32 @@ def _scope_names(skill_dir: Path, stages: List[Stage]) -> List[str]:
 
 
 # --------------------------------------------------------------------------
+# Scope keyword matching: whole words or phrases, case-insensitive
+# --------------------------------------------------------------------------
+
+def _keyword_pattern(keyword: str) -> "re.Pattern[str]":
+    body = r"\s+".join(re.escape(part) for part in keyword.split())
+    return re.compile(rf"\b{body}\b", re.IGNORECASE)
+
+
+def match_scopes(text: str, skill_dir: Path) -> List[str]:
+    """Scope names whose frontmatter `keywords` occur in `text` as whole words or phrases, sorted."""
+    scopes_dir = Path(skill_dir) / "references" / "scopes"
+    matched = []
+    for path in sorted(scopes_dir.glob("*.md")):
+        keywords = _str_list(parse_frontmatter(_read_text(path)).get("keywords"))
+        if any(_keyword_pattern(keyword).search(text) for keyword in keywords if keyword.strip()):
+            matched.append(path.stem)
+    return sorted(matched)
+
+
+def cmd_scope_match(args: argparse.Namespace) -> int:
+    for name in match_scopes(args.text, Path(args.skill_dir)):
+        print(name)
+    return 0
+
+
+# --------------------------------------------------------------------------
 # Doctor: toolchain and skill health (missing toolchain is a warning, never an error)
 # --------------------------------------------------------------------------
 
@@ -1434,6 +1460,11 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("--repo", default=".")
     diff.add_argument("--snapshot", required=True, metavar="FILE")
     diff.set_defaults(func=cmd_codekb)
+
+    match = sub.add_parser("scope-match", help="print the scopes whose keywords match the text (exit 0 even if none)")
+    match.add_argument("text")
+    _add_skill_dir(match)
+    match.set_defaults(func=cmd_scope_match)
 
     table = sub.add_parser("table", help="print the stage table (--check compares references/stage-table.md)")
     _add_skill_dir(table)

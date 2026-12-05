@@ -152,6 +152,8 @@ Never invent the content of a missing input. Scope the work from what exists.
 
 3. Plan approval, which is part two's gate. When the scope's `plan_approval` key is `off`, skip this question: the plan is still
    written, and it is shown at this Unit's gate in Step 11. Say one line naming the plan's path, then go on to Step 4.
+   In the `lean` scope the plan was already approved at the requirements-analysis gate, so skip this question too, as for `off`.
+   Lean then has exactly three approvals: requirements-analysis (plan), this stage's gate in Step 11 (code), and build-and-test (close).
    Otherwise, write `## Question 1: Plan approval` in
    `construction/<unit>/code-generation-questions.md`, quoting the plan's Summary lines and the two file paths,
    with the options `A) Approve plan (Recommended)`, `B) Revise plan` and `X) Other (please specify)`, and a blank

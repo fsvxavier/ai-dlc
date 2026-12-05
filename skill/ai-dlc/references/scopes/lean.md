@@ -29,7 +29,7 @@ Ceremony: sensors are advisory, so their findings are reported without stopping 
 
 Each gate is an approval the person gives before the run moves on. Each has a stage that asks for it.
 
-- requirements-analysis is the plan gate. The person approves a short statement of what changes and where, before any code is written.
+- requirements-analysis is the plan gate. The person approves a short statement of what changes and where, before any code is written. This is the lean scope's plan approval, so code-generation does not ask for it again.
 - code-generation is the code gate. The person approves the change as built.
 - build-and-test is the closing gate. The person approves the verified result, and the intent closes.
 

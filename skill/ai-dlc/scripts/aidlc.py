@@ -206,6 +206,8 @@ def init_intent(root: Path, label: str, scope: str, space: str = "default",
         raise AidlcError(f"invalid space name {space!r}")
     if not scope.strip() or "\n" in scope:
         raise AidlcError("scope must be a single non-empty line")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
+        raise AidlcError("label must not contain a newline or other control characters")
     today = today or datetime.now(timezone.utc).date()
     aidlc_dir = Path(root) / "aidlc"
     space_dir = aidlc_dir / "spaces" / space
@@ -236,12 +238,16 @@ def resolve_intent(root: Path) -> Path:
     if not space_file.is_file():
         raise AidlcError(f"no active space: {space_file} is missing (run init first)")
     space = space_file.read_text(encoding="utf-8").strip()
+    if not _SPACE_NAME.match(space):
+        raise AidlcError(f"invalid space name in {space_file}: {space!r}")
     cursor = aidlc_dir / "spaces" / space / "active-intent"
     if not cursor.is_file():
         raise AidlcError(f"no active intent: {cursor} is missing (run init first)")
     relative = cursor.read_text(encoding="utf-8").strip()
     if not relative:
         raise AidlcError(f"active intent cursor is empty: {cursor}")
+    if Path(relative).is_absolute() or ".." in Path(relative).parts:
+        raise AidlcError(f"active intent must be a path inside the space (no '..' or absolute path): {relative!r}")
     intent = aidlc_dir / "spaces" / space / relative
     if not intent.is_dir():
         raise AidlcError(f"active intent directory is missing: {intent}")
@@ -602,16 +608,30 @@ def next_stage(stages: List[Stage], state: State) -> Optional[str]:
     return ready[0].slug if ready else None
 
 
-def _next_line(stages: List[Stage], state: State) -> Optional[str]:
+def _next_line(stages: List[Stage], state: State,
+               approved_units: Optional[set] = None) -> Optional[str]:
+    """The next stage (with `unit=<u>` for a per-unit stage). When `approved_units` (a set of
+    (stage, unit) pairs with GATE_APPROVED) is given, a unit marked [x] without its approval is
+    not done."""
     slug = next_stage(stages, state)
     if slug is None:
         return None
     stage = {s.slug: s for s in stages}[slug]
     if stage.for_each == "unit":
         for unit, marks in state.units.items():
-            if marks.get(slug) not in ("x", "S"):
+            mark = marks.get(slug)
+            if mark == "x" and approved_units is not None and stage.phase != INITIALIZATION_PHASE \
+                    and (slug, unit) not in approved_units:
+                return f"{slug} unit={unit}"
+            if mark not in ("x", "S"):
                 return f"{slug} unit={unit}"
     return slug
+
+
+def _check_known_scope(stages: List[Stage], state: State) -> None:
+    known = sorted({scope for stage in stages for scope in stage.scopes})
+    if state.scope is not None and known and state.scope not in known:
+        raise AidlcError(f"unknown scope {state.scope!r} in the state; valid scopes: {', '.join(known)}")
 
 
 def validate_state(stages: List[Stage], state: State, audit: object) -> List[str]:
@@ -622,6 +642,9 @@ def validate_state(stages: List[Stage], state: State, audit: object) -> List[str
     """
     if state.scope is None:
         return ["state has no scope (Scope Configuration is missing)"]
+    known_scopes = sorted({scope for stage in stages for scope in stage.scopes})
+    if known_scopes and state.scope not in known_scopes:
+        return [f"unknown scope {state.scope} (valid scopes: {', '.join(known_scopes)})"]
     entries = read_audit(Path(audit)) if isinstance(audit, (str, Path)) else list(audit)
     ordered = _ordered(stages)
     by_slug = {stage.slug: stage for stage in ordered}
@@ -645,6 +668,11 @@ def validate_state(stages: List[Stage], state: State, audit: object) -> List[str
     for slug, mark in state.marks.items():
         if mark == "x" and gated(slug) and slug not in approved:
             errors.append(f"{slug}: [x] without GATE_APPROVED stage={slug}")
+    approved_units = {(e.fields.get("stage"), e.fields.get("unit")) for e in entries if e.event == "GATE_APPROVED"}
+    for unit, marks in state.units.items():
+        for slug, mark in marks.items():
+            if mark == "x" and gated(slug) and (slug, unit) not in approved_units:
+                errors.append(f"unit {unit}: {slug}: [x] without GATE_APPROVED stage={slug} unit={unit}")
     # (c) each GATE_APPROVED pairs with the latest GATE_PRESENTED for the same (stage, unit).
     # A HUMAN_TURN must lie between that presentation and the approval, and the presentation
     # may be closed by only one approval.
@@ -1388,6 +1416,10 @@ def cmd_now(_args: argparse.Namespace) -> int:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
+    scopes_dir = Path(args.skill_dir) / "references" / "scopes"
+    valid = sorted(path.stem for path in scopes_dir.glob("*.md")) if scopes_dir.is_dir() else []
+    if valid and args.scope.strip() not in valid:
+        raise UsageError(f"unknown scope {args.scope.strip()!r}; valid scopes: {', '.join(valid)}")
     intent = init_intent(Path(args.root), args.label, args.scope, args.space)
     print(intent)
     return 0
@@ -1411,9 +1443,15 @@ def _load_project(args: argparse.Namespace) -> Tuple[List[Stage], State, Path]:
     return stages, state, intent
 
 
+def _approved_units(intent: Path) -> set:
+    return {(e.fields.get("stage"), e.fields.get("unit")) for e in read_audit(intent / "audit.md")
+            if e.event == "GATE_APPROVED"}
+
+
 def cmd_next(args: argparse.Namespace) -> int:
-    stages, state, _ = _load_project(args)
-    line = _next_line(stages, state)
+    stages, state, intent = _load_project(args)
+    _check_known_scope(stages, state)
+    line = _next_line(stages, state, _approved_units(intent))
     print(line if line is not None else "none")
     return 0
 
@@ -1430,10 +1468,11 @@ def cmd_validate_state(args: argparse.Namespace) -> int:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    stages, state, _ = _load_project(args)
+    stages, state, intent = _load_project(args)
+    _check_known_scope(stages, state)
     print(f"scope: {state.scope or 'none'}")
     print(f"depth: {state.depth or 'none'}")
-    print(f"current stage: {_next_line(stages, state) or 'none'}")
+    print(f"current stage: {_next_line(stages, state, _approved_units(intent)) or 'none'}")
     for mark in MARKS:
         count = sum(1 for value in state.marks.values() if value == mark)
         print(f"[{mark}] {MARK_LABELS[mark]}: {count}")
@@ -1546,6 +1585,7 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--scope", required=True)
     init.add_argument("--space", default="default")
     init.add_argument("--root", default=".")
+    _add_skill_dir(init)
     init.set_defaults(func=cmd_init)
 
     audit = sub.add_parser("audit", help="append one event to the active audit log")

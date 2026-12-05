@@ -236,6 +236,33 @@ class TestCli(TempRootMixin, unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertRegex(result.stdout.decode().strip(), r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
+    def test_cli_init_rejects_unknown_scope(self):
+        for scope in ("Lean", "nosuch"):
+            result = self.run_cli("init", "--label", "x", "--scope", scope, "--root", str(self.root))
+            self.assertEqual(result.returncode, 2, scope)
+            err = result.stderr.decode()
+            self.assertIn("unknown scope", err)
+            self.assertIn("lean", err)
+        self.assertFalse((self.root / "aidlc").exists())
+
+    def test_init_rejects_control_characters_in_label(self):
+        for label in ("a\n## Stage Progress", "a\rb", "a\x00b"):
+            with self.assertRaises(aidlc.AidlcError):
+                aidlc.init_intent(self.root, label, "lean")
+
+    def test_resolve_intent_rejects_path_escape(self):
+        intent = aidlc.init_intent(self.root, "ok", "lean")
+        space = self.root / "aidlc" / "spaces" / "default"
+        (self.root / "evil").mkdir()
+        for value in ("../../../../evil", str(self.root / "evil")):
+            (space / "active-intent").write_text(value + "\n")
+            with self.assertRaises(aidlc.AidlcError):
+                aidlc.resolve_intent(self.root)
+        (space / "active-intent").write_text(f"intents/{intent.name}\n")
+        (self.root / "aidlc" / "active-space").write_text("../x\n")
+        with self.assertRaises(aidlc.AidlcError):
+            aidlc.resolve_intent(self.root)
+
     def test_cli_init_then_audit_without_verbatim(self):
         result = self.run_cli("init", "--label", "Login API!", "--scope", "lean", "--root", str(self.root))
         self.assertEqual(result.returncode, 0, result.stderr)

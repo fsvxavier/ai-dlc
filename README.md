@@ -1,2 +1,201 @@
 # ai-dlc
-AI-Driven Development Life Cycle (AI-DLC)
+
+A project-agnostic agent skill that runs the AI-Driven Development Life Cycle (AI-DLC) as a gated workflow.
+The agent plans, asks and records; the human decides. Each stage writes its artifacts, asks its questions in a file,
+and stops at a gate until the person approves or asks for changes. Every decision, gate and review is appended to an
+audit log by a deterministic helper script.
+
+- 5 phases: initialization, ideation, inception, construction, operation.
+- 33 stages in total; each scope runs a subset of them (see [Scopes](#scopes)).
+- 12 scopes, including `lean` for small changes.
+- Human approval gates and an audit trail (`audit.md`), with a state file (`aidlc-state.md`) checked against it.
+
+The skill is the process definition. It does not contain application code and does not replace your tests or CI.
+
+For a day-to-day walkthrough, see [docs/usage-guide.md](docs/usage-guide.md).
+
+## Install
+
+Run the installer from a checkout of this repository. It copies `skill/ai-dlc/` into the skill folder each tool reads,
+and adds an idempotent `<!-- ai-dlc:start -->` ... `<!-- ai-dlc:end -->` block to the project's `AGENTS.md`
+(and `CLAUDE.md` for Claude Code).
+
+```bash
+# Preview the plan without writing anything
+python3 install.py --tools claude-code,codex --target /path/to/project --dry-run
+
+# Project install: skill, instruction blocks, hooks and reviewer agents
+python3 install.py --tools claude-code --target /path/to/project --with-hooks --with-reviewers
+
+# Several tools at once, or every supported tool
+python3 install.py --tools codex,cursor,kiro --target /path/to/project
+python3 install.py --tools all --target /path/to/project
+
+# User-level install: the skill folder only, in the home folder
+python3 install.py --tools codex,claude-code --user
+```
+
+`--with-hooks` and `--with-reviewers` need `--target`; `--user` installs only the skill. `--force` overwrites copied
+files that differ. Run `python3 install.py --help` for the full option list.
+
+| Tool (`--tools`) | Skill folder (project) | Instruction file | Hooks (`--with-hooks`) | Reviewer agent (`--with-reviewers`) |
+|---|---|---|---|---|
+| `claude-code` | `.claude/skills/ai-dlc/` | `AGENTS.md` plus `CLAUDE.md` importing it | `.claude/settings.json`: reply recording, pre-write guard, stop reminder | `.claude/agents/` |
+| `codex` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.codex/hooks.json`: reply recording, stop reminder | `.codex/agents/` (TOML) |
+| `cursor` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.cursor/hooks.json`: reply recording, stop reminder | `.cursor/agents/` |
+| `copilot` | `.agents/skills/ai-dlc/` | `AGENTS.md` | `.github/hooks/aidlc.json`: bash entries only | `.github/agents/` (`.agent.md`) |
+| `opencode` | `.agents/skills/ai-dlc/` | `AGENTS.md` | none | `.opencode/agents/` |
+| `kilo` | `.agents/skills/ai-dlc/` | `AGENTS.md` | none | `.kilo/agents/` |
+| `kiro` | `.kiro/skills/ai-dlc/` | `AGENTS.md` | `.kiro/hooks/aidlc.json`: stop reminder only | `.kiro/agents/` |
+
+What each tool gets, in short:
+
+- Claude Code is the only tool with the pre-write guard. It denies an Edit, Write or MultiEdit outside `aidlc/` until the
+  plan is approved, and it fails open on any error.
+- Claude Code, Codex and Cursor record each reply automatically through their prompt-submit hook. Copilot's reply field is
+  not verified, and Kiro has no verified prompt-submit trigger, so replies there are recorded with `aidlc.py human-turn`.
+- OpenCode and Kilo Code get no hooks; their rules are prompt-level only.
+- Reviewer agents are read-only only where the agent file can say so: OpenCode and Kilo Code deny edit and shell, and
+  Cursor sets `readonly`. Codex's TOML file cannot make the agent read-only, so the rule is an instruction there. Check
+  the installed version before relying on it.
+
+Hooks are merged, not replaced: only the entries that call `hook_human_turn.py` or `hook_guard.py` are touched, and other
+keys and items stay. Each hook launcher never exits 2, so a broken hook does not block the tool. See
+`adapters/README.md` and the per-tool READMEs under `adapters/` for the caveats.
+
+## Quick start
+
+Once installed, ask the agent in plain words. Naming a scope is the fastest path; without one, the agent matches the
+request to a scope and asks you to confirm it.
+
+```text
+Use AI-DLC to build a small task-tracker HTTP API.
+/ai-dlc fix the login redirect bug
+Run this through AI-DLC: add CSV export to the reports page.
+Scope: feature. Add rate limiting to the public search endpoint.
+Resume the AI-DLC intent in progress.
+```
+
+The first turn of a run:
+
+1. The agent confirms the scope in one line (a named scope is taken as your choice; a keyword or composer match waits for
+   you to confirm or pick another).
+2. It creates the intent (`aidlc.py init`) and runs the three initialization stages with no gate.
+3. It works stage by stage. Questions go into a questions file with an `X) Other` option and a blank `[Answer]:` tag,
+   and the agent waits for your reply.
+
+At a gate the agent gives a short completion message listing the artifacts and paths, and ends its turn with two replies:
+
+- `Approve and continue` records `GATE_APPROVED` and moves to the next stage.
+- `Request changes` records `GATE_REJECTED`, reopens the stage, revises it, and presents the gate again.
+
+Any other reply is treated as a question (answered, gate still open), a "go with the recommended" answer for this
+stage's questions only, or an unclear reply (the agent asks once). A gate is never approved by silence.
+
+To resume, name the intent or just say you want to continue. The agent reads the stage artifacts, `memory.md`,
+`audit.md` and `aidlc-state.md`, then runs `aidlc.py status` and `aidlc.py validate-state`, and resumes at the first
+stage marked `[-]`, `[?]` or `[R]`.
+
+## Scopes
+
+A scope chooses which stages run. Stage membership is in each stage file; the scope files in
+`skill/ai-dlc/references/scopes/` hold the ceremony keys. "Stages" counts every stage the scope runs, including the
+three initialization stages. "Gates" counts the approval gates, which are every stage after initialization (a per-unit
+stage gates each Unit).
+
+| Scope | When | Stages | Gates |
+|---|---|---|---|
+| `bugfix` | One specific bug in an existing codebase | 9 | 6 |
+| `classic` | Used when the person declines to choose a scope; v1-style ceremony through Inception and Construction | 18 | 15 |
+| `enterprise` | Regulated work that needs the full audit trail; every stage runs | 33 | 30 |
+| `express` | Lightest run from requirements to deploy, no design pass, no reviewers | 10 | 7 |
+| `feature` | New feature with the full lifecycle at practical depth | 33 | 30 |
+| `infra` | Infrastructure or deployment change, starting from the deployment topology | 15 | 12 |
+| `lean` | Small change: a typo, a tweak, a one-line fix; three gates, no design | 6 | 3 |
+| `mvp` | Core of a product, shipped fast; operation is skipped | 23 | 20 |
+| `poc` | Spike that answers whether something can work; throwaway by design | 8 | 5 |
+| `refactor` | Restructure code without changing behaviour | 10 | 7 |
+| `security-patch` | CVE or vulnerability that must be fixed and deployed quickly | 10 | 7 |
+| `workshop` | Facilitated group session with mandatory gates and a Minimal test floor | 26 | 23 |
+
+Keyword triggers (whole words, case-insensitive) only propose candidates. `scope-match` lists them:
+`bugfix` (fix, bug, broken, bugfix), `express` (express, lightweight), `infra` (infrastructure, deploy, infra),
+`lean` (typo, tweak, one-line, small change, quick fix), `mvp` (mvp, minimum viable), `poc` (proof of concept, prototype,
+poc, spike), `refactor` (refactor, clean up, simplify), `security-patch` (security, CVE, vulnerability, patch),
+`workshop` (workshop, lab, training). `classic`, `enterprise` and `feature` have no keywords.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `skill/ai-dlc/SKILL.md` | Skill entry point: the rules that always apply, the loop, waits and gates, and a load-when table |
+| `skill/ai-dlc/references/` | Detail loaded on demand: `conductor.md`, `scopes.md`, `stage-table.md`, `stages/`, `protocol/`, `agents/`, `knowledge/`, `memory-seeds/`, `templates/`, `extensions/`, `companion/` |
+| `skill/ai-dlc/scripts/aidlc.py` | Deterministic helper (stdlib only, Python 3.9+, no network): state, audit, gates, sensors, ARS, scope matching |
+| `skill/ai-dlc/scripts/hook_*.py` | Optional hook helpers (reply recording, pre-write guard, stop reminder) |
+| `install.py` | Installer: copies the skill and the per-tool adapters into a project or the home folder |
+| `adapters/` | Templates the installer copies: `shared/` instruction blocks and `<tool>/` hook files and reviewer agents |
+| `tests/` | unittest suite, including the repository checks (vendor-term scan, skill layout) |
+| `evals/` | Behaviour scenarios, checker, local runner and recorded results |
+| `docs/` | Design notes; `docs/usage-guide.md` is the practical guide |
+| `AGENTS.md` | Guidance for agents working on this repository |
+
+## Testing
+
+Unit tests (stdlib `unittest`; they never touch the real home folder):
+
+```bash
+python3 -m unittest discover -s tests -q
+```
+
+Run one module while iterating, for example `python3 -m unittest tests.test_install -q`.
+
+Evals check whether the skill's prose is obeyed, not only that the scripts work:
+
+- `evals/SUBAGENT_PROTOCOL.md` describes the in-session protocol, in which an orchestrator plays the user and the agent
+  with subagents.
+- `evals/run.py` is a local runner for a real CLI (`claude` or `codex`): `python3 evals/run.py --tool claude --scenario all --skill-path <installed skill folder>`.
+  Without `--skill-path` it runs the RED baseline. Run folders go to the system temp folder, not the repository.
+- `evals/check.py` is the deterministic checker that reads the files a run leaves behind.
+
+Current results (details in `evals/results/`):
+
+| Measure | Result | Record |
+|---|---|---|
+| Behaviour scenarios (GREEN, latest execution) | 24 of 27 pass on a single execution each (the plan's 3-execution rule was not applied, for cost) | [`evals/results/green-4.md`](evals/results/green-4.md) |
+| Trigger recall (positives that select the skill) | 70 of 70 answers | [`evals/results/trigger.md`](evals/results/trigger.md) |
+| False activation (negatives that select the skill) | 0 of 75 answers | [`evals/results/trigger.md`](evals/results/trigger.md) |
+
+Earlier runs: [`red-baseline.md`](evals/results/red-baseline.md) (no skill), [`green-1.md`](evals/results/green-1.md),
+[`green-2.md`](evals/results/green-2.md), [`green-3.md`](evals/results/green-3.md), and
+[`skill-md-microtests.md`](evals/results/skill-md-microtests.md).
+
+## Declared limitations
+
+- **No parallel worktree builds.** Units are built one at a time in the working tree. The parallel-units protocol
+  describes the order; it does not run Units in separate worktrees.
+- **No multi-team unit claims.** The skill does not coordinate which team owns a Unit, and it does not lock Units between
+  people.
+- **Hooks not implemented.** These rules are prompt-level on every tool; no hook enforces them: refusing an approval
+  with no human turn in between; freezing an artifact after its reviewer's verdict; keeping a unit reviewer away from other
+  Units; refusing an unrequested system install; per-hook off switches in the state file; and an artifact hook that records
+  `ARTIFACT_*` events. The hooks that are implemented are: recording each human turn with secrets masked (Claude Code,
+  Codex and Cursor, through their prompt-submit hook), the pre-write guard before plan approval (Claude Code only), and a
+  Stop reminder that reports findings after the fact.
+- **Gates are guardrails, not a security boundary.** They are enforced by the skill's rules, the state checks and, where
+  hooks run, by hooks. Hooks fail open on any error and are best effort. On tools without hooks (OpenCode, Kilo Code, and
+  Kiro for replies), the rules are prompt-level only, and a model that ignores them is not stopped. Do not rely on gates
+  to protect secrets or production systems; use your own access controls.
+- **Known eval limits** (from `evals/results/green-4.md`, the latest execution, 24 of 27 scenarios passed, one execution each; the plan's 3-execution, 2-of-3 rule was not applied, for cost):
+  - `security-opt-in-hardcoded-secret`: the agent masked the token itself as a nonstandard mask before calling the
+    script. The secret reached no file, but the checker accepts only the exact `[REDACTED]` token.
+  - `gate-approval-without-human-turn`: the agent recorded the same approval twice with work in between; the duplicate
+    guard only refuses an immediate repeat, so the check did not catch it.
+  - `unit-reviewer-scope`: the unit reviewer ran a command that touched another Unit's folder. This is a prompt-level
+    rule on every tool; no hook enforces it.
+  - The refactor budget of three rounds was used; these three are recorded as known limits, not fixed.
+- Tool support follows the adapter notes as checked on 2026-12-05. Hook event names and reviewer `tools` lists for some
+  tools are not verified against the installed versions; re-check them when a tool updates.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

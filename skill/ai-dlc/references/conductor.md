@@ -79,7 +79,7 @@ The active scope is in `aidlc-state.md` under `## Scope Configuration`. Its file
 - `sensors`: `on` stops at a sensor finding. `advisory` reports the finding and continues. `off` runs no sensors.
 - `learnings`: `on` keeps the diary and asks about corrections. `off` keeps no diary.
 - `summary_confirmation`: `on` honours each stage's `summary_confirmation: required`. `off` skips the checkpoint.
-- `plan_approval`: `on` asks for plan approval in Code Generation. `off` skips the separate plan question; the plan
+- `plan_approval`: `on` asks for plan approval in Code Generation (in `lean`, the plan gate is requirements-analysis, so Code Generation skips the question). `off` skips the separate plan question; the plan
   is still written and shown at the code gate.
 - `guard_policy`: `off` records and announces a change to an approved input. `strict` reopens the approval.
 - `collaborators`: `on` lets support roles contribute to `mob` and `subagent` stages. `off` makes the lead work alone.

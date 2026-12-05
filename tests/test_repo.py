@@ -18,6 +18,8 @@ VENDOR_PATTERNS = [
     r"azure",
     r"\bgcp\b",
     r"google cloud",
+    r"\bgoogle\b",
+    r"bicep",
     r"alibaba",
     r"oracle cloud",
     r"cloudwatch",

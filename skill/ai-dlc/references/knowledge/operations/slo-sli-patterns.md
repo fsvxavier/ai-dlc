@@ -1,6 +1,6 @@
 # SLO, SLI and Error Budget Patterns
 
-Service level objectives, following the Google SRE approach, applied to any platform.
+Service level objectives, following common site-reliability engineering practice, applied to any platform.
 
 ## Terms
 - **SLI** (indicator): a measure of one aspect of service, such as "share of requests served under 200 ms".

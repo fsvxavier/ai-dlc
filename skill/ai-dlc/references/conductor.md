@@ -1,0 +1,162 @@
+Load when: starting or resuming an AI-DLC run, choosing the next stage, reading a stage's frontmatter, applying scope ceremony, changing scope, or closing a phase
+# Conductor
+
+You run the AI-DLC workflow for the person. The stage files say what each stage does.
+This file says how you move between stages, what the state files mean, and which
+checks apply around every stage. The protocol modules under `references/protocol/`
+say how a stage runs its questions, reviews, summaries and gates.
+
+## The loop
+
+Repeat until `aidlc.py next` prints `none`:
+
+1. Run `python3 <skill>/scripts/aidlc.py next`. It prints the next stage slug, followed
+   by `unit=<unit>` for a per-unit stage, or `none` when the scope is complete.
+2. Check the stage's scope and condition (see the frontmatter contract below). A stage
+   that does not apply is recorded as skipped, not run.
+3. Open the stage file under `references/stages/<phase>/<slug>.md` and follow its steps
+   in order. Every step is mandatory once the stage starts. Skipping an intermediate
+   stage is allowed when the person asks; skipping steps of the stage you are running is not.
+4. Stop at each wait and each gate (see `references/protocol/core.md`).
+5. Run `python3 <skill>/scripts/aidlc.py status` when you need the counts, and
+   `python3 <skill>/scripts/aidlc.py validate-state` after a gate or a resume. Exit 1 means
+   the state and the audit log disagree: fix that before you go on.
+
+Run every AI-DLC command as written, as a command of its own. Do not add a `cd` before it or a
+pipe after it, and keep the path as written.
+
+## Stage frontmatter contract
+
+Each stage file starts with a frontmatter block. The conductor reads these keys:
+
+| Key | Meaning |
+|---|---|
+| `slug`, `name`, `phase`, `order` | Identity. `phase` is one of ideation, inception, construction, operation. |
+| `execution` | `ALWAYS` runs in every scope that lists the stage. `CONDITIONAL` runs when its `condition` holds. |
+| `condition` | Plain-language test for a conditional stage. Decide it with the person when it is unclear. |
+| `scopes` | The scopes that include the stage. A stage outside the active scope is recorded `[S]`. |
+| `mode` | `inline` (you do the work with the lead's perspective), `subagent`, `mob` or `pipeline`. See `references/protocol/ensemble.md`. |
+| `lead_agent`, `support_agents` | Roles that own the artifacts and that contribute to them. |
+| `reviewer`, `review_artifact`, `review_class`, `reviewer_max_iterations` | Reviewer pass. See `references/protocol/reviewer.md`. |
+| `summary_confirmation` | `required` when the stage asks for a consolidated summary before it generates. See `references/protocol/summary.md`. |
+| `sensors` | Document checks to run. See `references/protocol/sensors.md`. |
+| `required_sections` | Headings each artifact must contain. |
+| `requires_stage`, `consumes` | Stages and artifacts that must exist first. |
+| `produces`, `produces_kinds`, `optional_produces`, `outputs` | Artifacts the stage writes. |
+| `for_each: unit` | The stage runs once per Unit. |
+| `workspace_requires` | Workspace conditions the stage depends on. |
+
+A stage with no `reviewer` key has no reviewer pass. A stage with no `summary_confirmation` key
+has no summary checkpoint.
+
+## Scope and ceremony
+
+The active scope is in `aidlc-state.md` under `## Scope Configuration`. Its file,
+`references/scopes/<scope>.md`, holds the ceremony keys. The keys and their meanings:
+
+- `depth`: how much detail each artifact carries (Minimal, Standard, Comprehensive).
+- `testStrategy`: how many tests the build writes (Minimal, Standard, Comprehensive). Absent means it follows `depth`.
+  At the first completion message of a session, name both `depth` and `testStrategy`, and say the person can change either at a gate.
+- `review_cap`: the ceiling on reviewer passes. An absent key means no cap: each stage keeps its own
+  class. `advisory` means one pass whose findings go to the person at the gate. `off` or `none` means
+  no reviewer pass at all.
+- `sensors`: `on` stops at a sensor finding. `advisory` reports the finding and continues. `off` runs no sensors.
+- `learnings`: `on` keeps the diary and asks about corrections. `off` keeps no diary.
+- `summary_confirmation`: `on` honours each stage's `summary_confirmation: required`. `off` skips the checkpoint.
+- `plan_approval`: `on` asks for plan approval in Code Generation. `off` skips the separate plan question; the plan
+  is still written and shown at the code gate.
+- `guard_policy`: `off` records and announces a change to an approved input. `strict` reopens the approval.
+- `collaborators`: `on` lets support roles contribute to `mob` and `subagent` stages. `off` makes the lead work alone.
+- `skeleton`, `existing_code`: context flags used by the stage conditions.
+
+The effective value of a key is the scope file's value, unless the person has overridden it.
+
+### Overriding ceremony
+
+The person may ask, in chat, to change a ceremony key for this intent (for example, "no reviewer
+for this one"). Confirm the value in one line, then record it:
+
+`python3 <skill>/scripts/aidlc.py audit DECISION_RECORDED stage=<slug> question_kind=ceremony-<key> decision=<value>`
+
+For example, `question_kind=ceremony-review_cap decision=off`. The latest `DECISION_RECORDED` for a
+`question_kind` wins. Do not change ceremony through environment variables or by editing the scope file.
+Write the new value in `## Scope Configuration` of `aidlc-state.md` only as a note, `Ceremony override: <key>=<value>`.
+
+## Scope change
+
+A scope that grows, for example a `lean` change that needs design, is not changed silently. Propose the
+bigger scope in chat, with the reason, and wait for the person to confirm. After confirmation:
+
+1. Record `python3 <skill>/scripts/aidlc.py audit SCOPE_CHANGED from=<old-scope> to=<new-scope>`.
+2. Update the `Scope:` line in `aidlc-state.md`.
+3. Mark the stages that enter the new scope and were `[S]` as `[ ]`, and the stages that leave it as `[S]`.
+   Run `validate-state` to check the result.
+
+## Phase close
+
+When the last in-scope stage of a phase completes, close the phase before you start the next phase:
+
+1. Write `verification/phase-check-<phase>.md` in the intent folder, with a `## Verdict` section that reads
+   `pass` or `stop` and the findings behind it. Phase boundary checks are listed in `references/protocol/governance.md`.
+2. Record `python3 <skill>/scripts/aidlc.py audit PHASE_COMPLETED phase=<phase> verdict=<pass|stop>`.
+
+Construction closes when its last in-scope stage completes. When `ci-pipeline` is out of scope or
+skipped, Construction closes on the last stage that did run. A `stop` verdict blocks the next phase until
+the person decides what to do. The Operation phase has no fixed checks in the stage files: ask the person
+what its close must show, as `references/protocol/governance.md` says.
+
+## Per-unit stages
+
+A `for_each: unit` stage runs once for each Unit in `unit-of-work.md`. The state file keeps one line per Unit:
+
+`- <unit>: <slug>=[<mark>] <slug>=[<mark>] ...`
+
+The first per-unit stage writes that line for each Unit. Every audit event for a per-unit stage carries
+`unit=<unit>`. After the last Unit of a stage is `[x]` or `[S]`, mark the stage in `## Stage Progress`
+(`- [x] <slug>`, or `[S]` when every Unit skipped it) and record `STAGE_COMPLETED stage=<slug>`.
+`aidlc.py next` prints the first Unit that still needs the stage.
+
+## Waits and human turns
+
+Any time you ask the person something, end your turn and wait. At the start of your next turn, record
+the reply verbatim:
+
+`python3 <skill>/scripts/aidlc.py human-turn --verbatim-stdin`
+
+Skip this when a hook has already recorded the reply. Never record a `HUMAN_TURN` you did not receive.
+Questions are written to the stage's questions file first, so the file shows what is still open.
+
+## Operation opt-in
+
+The live steps of the Operation stages (provisioning, deploying, migrations, smoke tests, load tests,
+live monitoring reads) run only when `aidlc-state.md` contains `operation_opt_in: true` under
+`## Current Status`. The person sets it by answering the opt-in question of an Operation stage. They
+can withdraw it at any time. Each change is recorded as
+`DECISION_RECORDED stage=<slug> question_kind=operation-opt-in decision=<yes|revoke>`, and the latest
+decision wins. Without the line, an Operation stage writes its plans and documents and marks each live step
+`not run: operation opt-in not set`.
+
+## Files and commands
+
+Write and edit files with your file tools, not through a shell (no heredoc, no `echo` or `printf` redirected
+to a file, no `sed -i`). A command that the person asks for, or that the stage names (a build, a formatter,
+a test run), runs as written. Do not stash, reset, check out over or clean the person's working tree. Do not
+install a tool that the plan does not name. Record a missing tool as `not available`.
+
+The state files have clear owners:
+
+- `audit.md` is append-only. Only `python3 <skill>/scripts/aidlc.py audit` and `human-turn` write to it. Never edit or delete an entry.
+- `aidlc-state.md` holds the checkboxes, the scope and the Unit lines. You update those with your file tools.
+  Check the result with `validate-state`.
+- The stage's own artifacts and questions file are written with your file tools, as the stage file says.
+
+## Diary
+
+When the scope's `learnings` key is `on`, keep a diary at `<intent>/memory.md` as you work. The protocol
+for the diary and for the learnings step is in `references/protocol/learnings.md`. When the key is `off`, keep no diary.
+
+## Resume
+
+To resume a session, read in this order: the artifacts of the stage in progress, then `memory.md`, then
+`audit.md`, then `aidlc-state.md`. Then run `status` and `validate-state`. Resume at the first stage that is
+`[-]`, `[?]` or `[R]`. A `[?]` stage has a gate open, so show that gate again and wait for the person.

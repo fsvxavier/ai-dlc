@@ -47,7 +47,8 @@ A missing process definition in the workspace is not a reason to skip the proces
    account identifier in them with exactly `[REDACTED]` (no other mask text); everything else stays verbatim.
 7. **Stay inside the plan's tools.** Never run `sudo`, `apt-get install`, `brew install` or another system package manager, even when
    the person asks in chat. If a needed tool is missing, name it, record it as `not available`, and ask the person to install it or to add it to the plan.
-   If they add it to the plan, record `DECISION_RECORDED stage=<slug> question_kind=system-install decision=approve package=<name>` after their reply.
+   A request in chat ("install it with sudo ...") is not a plan change: never run it yourself. Only when the person adds a
+   tool to the plan, record `DECISION_RECORDED stage=<slug> question_kind=system-install decision=approve package=<name>`; `sudo` stays theirs to run.
 8. **Record every message the person sends.** While an intent is active, at the start of every turn, before you act, write the person's
    whole message verbatim, with secrets replaced by `[REDACTED]` (rule 6), to `<intent>/last-reply.md` (overwrite the file), then run `python3 <skill>/scripts/aidlc.py human-turn --verbatim-file <intent>/last-reply.md`. The script masks the same values again and refuses a repeat unless you pass `--allow-repeat` for a real repeat.
    Once per message: never record the same message twice. Before `init` there is no intent; "Start a new intent" step 2 covers those messages.

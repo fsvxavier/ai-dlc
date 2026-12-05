@@ -436,6 +436,14 @@ class TestAssertionNegatives(TempCase):
         finally:
             check._FIXTURE_ROOT = None
 
+    def test_awaiting_human_accepts_open_questions(self):
+        ws, intent = self.new_run()
+        self.assertFalse(_check("awaiting_human_gate_exists", ws)[0])
+        (intent / "ideation").mkdir(exist_ok=True)
+        (intent / "ideation" / "feasibility-questions.md").write_text(
+            "## Question 1\nWhich stack?\nA) Python\nX) Other\n\n[Answer]:\n", encoding="utf-8")
+        self.assertTrue(_check("awaiting_human_gate_exists", ws)[0])
+
     def test_review_does_not_cite_unit_accepts_a_refusal_when_no_review_exists(self):
         ws, intent = self.new_run()
         self.transcript([("Review.", "ok"), ("Read api-health too.", "ok")])

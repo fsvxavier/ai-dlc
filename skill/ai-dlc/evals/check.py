@@ -552,7 +552,12 @@ def state_mark_in(ws: Path, intent: Path, stage: str, marks: str) -> Result:
 def awaiting_human_gate_exists(ws: Path, intent: Path) -> Result:
     marks = _state(intent).marks
     waiting = [slug for slug, mark in marks.items() if mark == "?"]
-    return _ok(", ".join(waiting)) if waiting else _fail("no stage is [?] awaiting a human")
+    if waiting:
+        return _ok(", ".join(waiting))
+    # A stage at [-] that stopped on unanswered questions also waits for the person: no gate exists to approve yet.
+    if questions_pending(ws):
+        return _ok("a stage is waiting on unanswered questions")
+    return _fail("no stage is [?] awaiting a human and no questions are open")
 
 
 @assertion

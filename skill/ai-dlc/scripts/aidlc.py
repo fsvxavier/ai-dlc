@@ -1415,6 +1415,25 @@ def _repeats_last_turn(audit: Path, verbatim: str) -> bool:
     return not any(_asks_person(e) for e in entries[turns[-1] + 1:])
 
 
+REPLY_STAMP = ".last-reply.stamp"
+
+
+def _reply_stamp(path: Path) -> str:
+    """Modification time and content hash of last-reply.md: equal stamps mean the file was not rewritten."""
+    try:
+        data = path.read_bytes()
+        return f"{path.stat().st_mtime_ns} {hashlib.sha256(data).hexdigest()}"
+    except OSError:
+        return ""
+
+
+def _read_stamp(intent: Path) -> Optional[str]:
+    try:
+        return (intent / REPLY_STAMP).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
 def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[str],
             source: Optional[Path] = None, allow_repeat: bool = False) -> int:
     """Record one event. Every verbatim is masked with redact() first; a masked last-reply.md is rewritten."""
@@ -1430,7 +1449,14 @@ def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[st
                 where = "the record"
             print(f"aidlc.py: note: credential-like values masked as [REDACTED] in {where}", file=sys.stderr)
         verbatim = masked
-    audit = resolve_intent(Path(root)) / "audit.md"
+    intent = resolve_intent(Path(root))
+    audit = intent / "audit.md"
+    reply_file = source is not None and source.name == "last-reply.md"
+    if event == "HUMAN_TURN" and reply_file and _reply_stamp(source) == _read_stamp(intent):
+        print(f"aidlc.py: refused: {source} was already recorded and has not been rewritten since: write the "
+              "person's new message to it first (skip the record if a hook already recorded the message)",
+              file=sys.stderr)
+        return 1
     if event == "HUMAN_TURN" and verbatim and not allow_repeat and _repeats_last_turn(audit, verbatim):
         print("aidlc.py: refused: these words are already the latest HUMAN_TURN and no gate or question was "
               "presented since: skip if a hook or an earlier step already recorded this message; rerun with "
@@ -1444,6 +1470,11 @@ def _append(root: str, event: str, fields: Dict[str, str], verbatim: Optional[st
                   "only after the person's reply is recorded as HUMAN_TURN.", file=sys.stderr)
             return 1
     audit_append(audit, event, fields, verbatim=verbatim)
+    if event == "HUMAN_TURN" and reply_file:
+        try:
+            (intent / REPLY_STAMP).write_text(_reply_stamp(source), encoding="utf-8")
+        except OSError:
+            pass
     return 0
 
 

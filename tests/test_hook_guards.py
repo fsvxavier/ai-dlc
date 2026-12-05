@@ -111,6 +111,19 @@ class ScriptRefusals(GuardCase):
                  "path=inception/user-stories-questions.md")
         self.cli("human-turn", "--verbatim-stdin", stdin=b"A")
 
+    def test_last_reply_file_not_rewritten_is_refused(self):
+        reply = self.intent / "last-reply.md"
+        reply.write_text("Looks correct", encoding="utf-8")
+        self.cli("human-turn", "--verbatim-file", str(reply))
+        self.cli("audit", "GATE_PRESENTED", "stage=intent-capture")
+        stale = self.cli("human-turn", "--verbatim-file", str(reply), "--allow-repeat", ok=False)
+        self.assertEqual(stale.returncode, 1)
+        self.assertIn(b"has not been rewritten", stale.stderr)
+        reply.write_text("Go with the recommended option.", encoding="utf-8")
+        self.cli("human-turn", "--verbatim-file", str(reply))
+        self.assertEqual([e.verbatim for e in aidlc.read_audit(self.intent / "audit.md") if e.event == "HUMAN_TURN"],
+                         ["Looks correct", "Go with the recommended option."])
+
     def test_nonstandard_masks_become_the_standard_token(self):
         self.assertEqual(aidlc.redact("token [REDACTED: secret value omitted from audit] here"),
                          "token [REDACTED] here")
